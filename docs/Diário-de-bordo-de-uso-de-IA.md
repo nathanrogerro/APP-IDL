@@ -4,7 +4,7 @@
 |---|---|
 | Entrega 1 — Tema, PRD, ADRs e protótipo | [01 a 05](#registro-01--definição-do-problema-e-público-alvo) |
 | Entrega 2 — Revisão dos documentos e implementação das telas | [06 a 15](#entrega-2) |
-| Entrega 3 — Banco relacional e aplicativo final | [16 a 22](#entrega-3) |
+| Entrega 3 — Banco relacional e aplicativo final | [16 a 23](#entrega-3) |
 
 ---
 
@@ -791,4 +791,30 @@ A exportação em CSV, prevista desde a Entrega 1, foi trocada pelo relatório e
 ### Por quê
 
 O PDF pode ser enviado e lido direto, sem abrir numa planilha, e o relatório na tela permite conferir antes de compartilhar. A notificação cumpre o RF20, que estava com prioridade Média no PRD, e trata a permissão negada, como o enunciado pede para recursos nativos.
+
+---
+
+## Registro 23 — Tutorial de uso
+
+### O que foi pedido à IA
+
+O tutorial de uso, exigido na Entrega 3. A equipe escolheu um tutorial só com texto, sem capturas de tela.
+
+### O que veio da IA
+
+A IA escreveu o [tutorial](06-Tutorial-de-uso.md) a partir do código das telas, usando os mesmos nomes de botões e mensagens que aparecem no app: perfis e o que cada um pode fazer, login, cadastro e recuperação de senha, Painel, Inventário, detalhe do item com a PubChem, cadastro pela foto e manual, retirada, consumo e devolução, locais, alertas e notificação, relatório em PDF, usuários, uso sem internet e perguntas frequentes.
+
+Ao conferir o texto com o código, a IA corrigiu três pontos do primeiro rascunho: o aviso de item duplicado compara nome e fabricante (e não nome e local), o filtro vindo do Painel é retirado pelo "x" da etiqueta, e o Administrador não vê os controles de perfil e de conta para a própria conta.
+
+### O que foi aceito
+
+O tutorial completo.
+
+### O que foi recusado ou alterado
+
+As capturas de tela, previstas no plano, ficaram de fora por decisão da equipe.
+
+### Por quê
+
+O tutorial atende à exigência do enunciado e serve de roteiro para quem vai usar o app pela primeira vez. Escrito a partir do código, ele usa os mesmos textos da tela.
 

@@ -171,6 +171,7 @@ docs/           PRD, ADRs, protótipo e diário de IA
 
 ## 📚 Documentação
 
+- [**Tutorial de uso**](docs/06-Tutorial-de-uso.md): passo a passo do app para cada perfil
 - [PRD — Documento de Requisitos do Produto](docs/01-PRD.md)
 - [Protótipo das telas (Entrega 1)](docs/02-labsto_mobile_app_prototype.html)
 - Decisões de arquitetura (ADRs):

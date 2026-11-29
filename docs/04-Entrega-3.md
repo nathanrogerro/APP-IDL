@@ -36,8 +36,8 @@ Este documento organiza a Entrega 3: o que o enunciado pede, como o LabSto atend
 | API externa com carregamento e erro (restrição mínima) | PubChem no detalhe do reagente | `services/pubchemService.js`, `components/DadosDoReagente.js`, `app/(app)/item/[id].js` | **Pronto** (29/11), 9 casos testados |
 | Recurso nativo com permissão negada (restrição mínima) | Câmera; notificação local diária, se der tempo | `app/(app)/item/foto.js` | **Pronto** (câmera) |
 | Nenhuma chave de API no repositório (restrição mínima) | Chave do Gemini só nos Secrets das Edge Functions do Supabase; `.env` no `.gitignore` | [ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md) | Mantido |
-| Tutorial de uso | Passo a passo com capturas de tela, por perfil | `docs/06-Tutorial-de-uso.md` | Falta |
-| Diário de bordo cobrindo o semestre | Registros da Entrega 3 a partir do 16 | [Diário](Diário-de-bordo-de-uso-de-IA.md) | Registros 16 a 21 escritos; continuar até a entrega |
+| Tutorial de uso | Passo a passo em texto, com a tabela do que cada perfil pode fazer | [`docs/06-Tutorial-de-uso.md`](06-Tutorial-de-uso.md) | **Pronto** (29/11) |
+| Diário de bordo cobrindo o semestre | Registros da Entrega 3 a partir do 16 | [Diário](Diário-de-bordo-de-uso-de-IA.md) | Registros 16 a 23 escritos; continuar até a entrega |
 | Apresentação ao vivo | Roteiro cronometrado novo, com login real, IA e PubChem | Roteiro em PDF | Falta |
 
 ---
