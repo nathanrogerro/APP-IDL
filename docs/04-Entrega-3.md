@@ -1,6 +1,6 @@
 # LabSto — Entrega 3: plano de implementação
 
-**Prazo:** 30/11, 23h59, pelo Moodle, mais a apresentação ao vivo em aula (10 minutos; qualquer integrante pode ser questionado sobre qualquer parte) · **Valor:** 50% · **Documento criado em:** 28/11 · **Atualizado em:** 29/11 (IA numa Edge Function do Supabase, no lugar do Render)
+**Prazo:** 30/11, 23h59, pelo Moodle, mais a apresentação ao vivo em aula (10 minutos; qualquer integrante pode ser questionado sobre qualquer parte) · **Valor:** 50% · **Documento criado em:** 28/11 · **Atualizado em:** 29/11, à noite (situação de cada exigência depois da implementação)
 
 Este documento organiza a Entrega 3: o que o enunciado pede, como o LabSto atende cada exigência, o que muda no código, a ordem do trabalho, os testes antes da entrega e os riscos. Na mesma data, a equipe decidiu usar um **banco relacional** ([ADR-009](03-ADRs/ADR%20009%20—%20Banco%20de%20dados%20relacional.md)), e este plano já considera essa decisão.
 
@@ -25,19 +25,19 @@ Este documento organiza a Entrega 3: o que o enunciado pede, como o LabSto atend
 
 ## 1. O que o enunciado pede
 
-| Exigência | Como o LabSto atende | Onde | Situação em 28/11 |
+| Exigência | Como o LabSto atende | Onde | Situação em 29/11 (noite) |
 |---|---|---|---|
-| Aplicação final totalmente funcional | Todas as telas da Entrega 2, agora com dados no servidor | `app/` | Telas prontas; falta ligar ao servidor |
-| Conexão com o banco funcional, com configuração e variáveis de ambiente documentadas | PostgreSQL no Supabase; passo a passo e variáveis no README | `data/`, README, `.env.example` | SQL pronto e testado; README atualizado; falta o código do app e o `.env.example` |
-| Autenticação funcionando, telas privadas protegidas | Supabase Auth; o porteiro de rotas da Entrega 2 continua o mesmo | `services/authService.js`, `context/AuthContext.js`, `app/(app)/_layout.js` | Porteiro pronto; falta o login real |
+| Aplicação final totalmente funcional | Todas as telas da Entrega 2, agora com dados no servidor | `app/` | **Pronto**: todas as telas ligadas ao Supabase, testadas no celular |
+| Conexão com o banco funcional, com configuração e variáveis de ambiente documentadas | PostgreSQL no Supabase; passo a passo e variáveis no README | `data/`, README, `.env.example` | **Pronto**: app ligado ao banco; `.env.example` e passo a passo no README |
+| Autenticação funcionando, telas privadas protegidas | Supabase Auth; o porteiro de rotas da Entrega 2 continua o mesmo | `services/authService.js`, `context/AuthContext.js`, `app/(app)/_layout.js` | **Pronto**: login, cadastro, sessão persistente e saída testados no celular; recuperação de senha pronta no app, falta configurar o SMTP do Brevo |
 | Regras de acesso aos dados | Row Level Security em todas as tabelas + funções que conferem o perfil | [`supabase/02-regras-de-acesso.sql`](../supabase/02-regras-de-acesso.sql), [`03-funcoes.sql`](../supabase/03-funcoes.sql) | **Pronto**, 22 casos testados |
 | Modelagem do banco (BD relacional) | Diagrama, tabelas, restrições, gatilhos e exemplo de dados | [Modelagem do banco de dados](05-Modelagem-do-banco-de-dados.md) | **Pronto** |
-| IA integrada ao fluxo, utilizável quando a API falha ou responde fora do formato | Foto do rótulo → Gemini → formulário com sugestões; qualquer falha leva ao cadastro manual | [`supabase/functions/extrair-rotulo`](../supabase/functions/extrair-rotulo/index.ts), `services/iaService.js`, `app/(app)/item/foto.js` e `form.js` | Câmera pronta; função escrita e testada; falta a chamada no app |
+| IA integrada ao fluxo, utilizável quando a API falha ou responde fora do formato | Foto do rótulo → Gemini → formulário com sugestões; qualquer falha leva ao cadastro manual | [`supabase/functions/extrair-rotulo`](../supabase/functions/extrair-rotulo/index.ts), `services/iaService.js`, `app/(app)/item/foto.js` e `form.js` | **Pronto**: leitura do rótulo testada no celular em 29/11 |
 | API externa com carregamento e erro (restrição mínima) | PubChem no detalhe do reagente | `services/pubchemService.js`, `components/DadosDoReagente.js`, `app/(app)/item/[id].js` | **Pronto** (29/11), 9 casos testados |
 | Recurso nativo com permissão negada (restrição mínima) | Câmera; notificação local diária, se der tempo | `app/(app)/item/foto.js` | **Pronto** (câmera) |
 | Nenhuma chave de API no repositório (restrição mínima) | Chave do Gemini só nos Secrets das Edge Functions do Supabase; `.env` no `.gitignore` | [ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md) | Mantido |
 | Tutorial de uso | Passo a passo com capturas de tela, por perfil | `docs/06-Tutorial-de-uso.md` | Falta |
-| Diário de bordo cobrindo o semestre | Registros da Entrega 3 a partir do 16 | [Diário](Diário-de-bordo-de-uso-de-IA.md) | Registro 16 escrito; continuar durante a implementação |
+| Diário de bordo cobrindo o semestre | Registros da Entrega 3 a partir do 16 | [Diário](Diário-de-bordo-de-uso-de-IA.md) | Registros 16 a 21 escritos; continuar até a entrega |
 | Apresentação ao vivo | Roteiro cronometrado novo, com login real, IA e PubChem | Roteiro em PDF | Falta |
 
 ---
@@ -82,7 +82,7 @@ As quatro camadas da [ADR-004](03-ADRs/ADR%20004%20—%20Arquitetura%20em%20cama
 | | `services/erros.js` | Converte o erro do banco em `ErroDeValidacao`, usando a dica `campo:<nome>` para destacar o campo |
 | | `services/iaService.js` (novo) | Comprime a foto, chama o servidor com o token, aplica tempo limite de 60 s e valida a resposta |
 | | `services/pubchemService.js` (novo) | **Pronto**: consulta por CAS ou nome, com cache de 30 dias ([ADR-007](03-ADRs/ADR%20007%20—%20API%20externa.md)) |
-| | `services/notificacoesService.js`, `exportacaoService.js` (novos) | RF20 e RF25, se houver tempo (seção 11) |
+| | `services/notificacoesService.js`, `relatorioService.js` (novos) | **Pronto** (29/11): notificação diária às 8h (RF20) e relatório na tela e em PDF (RF25) |
 | Sessão | `context/AuthContext.js` | Escuta `onAuthStateChange`; ao entrar, sincroniza; ao sair, limpa o cache do aparelho |
 | Telas | `app/(auth)/login.js` | Remove os botões "Contas de exemplo" |
 | | `app/(auth)/recuperar-senha.js` | **Pronto** (29/11): dois passos, e-mail → código de 6 dígitos + nova senha; reenviar o código depois de 60 s; ao terminar, já entra no app |
@@ -103,8 +103,8 @@ Pela arquitetura em camadas, os hooks e a maior parte das telas não mudam.
 | `@supabase/supabase-js` | Banco, login e funções do banco | Baixo: é JavaScript puro |
 | `react-native-url-polyfill` | Exigido pelo Supabase no React Native | Baixo: JavaScript puro |
 | `expo-image-manipulator` | Comprimir a foto para ≤ 500 KB (RNF08) | Médio: tem módulo nativo. Não está entre os pacotes migrados para a nova API de módulos do Expo (a causa do erro do SQLite), mas precisa ser testado no celular no primeiro dia |
-| `expo-notifications` | Notificação local diária (RF20, se houver tempo) | Médio: mesmo motivo. Notificação **local** funciona no Expo Go; push remoto não |
-| `expo-sharing` | Compartilhar o CSV (RF25, se houver tempo) | Médio: mesmo motivo |
+| `expo-notifications` | Notificação local diária (RF20) — **instalado em 29/11** | Médio: mesmo motivo. Notificação **local** funciona no Expo Go; push remoto não. Carregado só quando usado, dentro de `try/catch` |
+| `expo-print` e `expo-sharing` | Gerar o PDF do relatório e abrir o menu de compartilhar (RF25) — **instalados em 29/11** | Médio: mesmo motivo. Carregados só quando usados, dentro de `try/catch` |
 
 Os pacotes são instalados com `npx expo install`, que escolhe a versão compatível com o SDK 58. Cada pacote com módulo nativo é testado no celular **antes** de se construir a funcionalidade em cima dele, por causa do que aconteceu com o `expo-sqlite`.
 
@@ -226,8 +226,8 @@ Feitos no celular, com o Expo Go, e não só no navegador (foi o celular que enc
 
 Se faltar tempo, nesta ordem, revisando o PRD (o enunciado pede revisar os documentos quando a implementação contraria o planejado):
 
-1. **RF25 — Exportar CSV** (prioridade Baixa).
-2. **RF20 — Notificação local diária** (prioridade Alta no PRD, mas não exigida pelo enunciado: a câmera já cumpre a exigência de recurso nativo). Os alertas dentro do app (RF18) continuam.
+1. ~~RF25 — Exportar CSV~~ — feito em 29/11, como relatório na tela e em PDF (decisão da equipe, revisão do PRD).
+2. ~~RF20 — Notificação local diária~~ — feito em 29/11.
 3. **RNF06 e RNF26** (medição com 20 rótulos e teste com 5 técnicos): ficam como metas não medidas, registradas no PRD.
 
 Não podem ser cortados: login, regras de acesso, CRUD no Supabase, IA com plano de falha, PubChem, tutorial e diário.
@@ -237,6 +237,6 @@ Não podem ser cortados: login, regras de acesso, CRUD no Supabase, IA com plano
 ## 12. Decisões pendentes da equipe
 
 - [ ] Quem faz cada bloco da seção 8.
-- [ ] Os testes automatizados das regras do app (RNF27 fala em Jest): os testes da Entrega 2 rodavam fora do repositório. Decidir entre colocar Jest no projeto ou revisar o RNF27 para os testes do banco (`supabase/teste-regras.mjs`), que já cobrem as US05 e US06 no servidor (a US07, alerta de validade, é calculada no app e precisaria de teste próprio).
+- [x] Testes automatizados (RNF27): **decidido em 29/11** revisar o RNF27 para o teste das regras no banco (`supabase/teste-regras.mjs`).
 - [ ] Quais e-mails serão usados nas contas de demonstração.
-- [ ] Manter ou cortar RF20 e RF25 (decidir no domingo à noite, conforme o andamento).
+- [x] RF20 e RF25: **decidido em 29/11** fazer os dois; o RF25 passou de CSV para relatório na tela e em PDF.

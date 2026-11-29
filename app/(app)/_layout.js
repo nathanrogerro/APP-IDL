@@ -1,5 +1,6 @@
 import { Redirect, Stack } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
+import { useAgendaDeNotificacoes } from '../../hooks/useNotificacoes';
 import { TelaCarregando } from '../../components/Estrutura';
 import { cabecalhoPadrao } from '../../constants/navegacao';
 import { cores } from '../../constants/tema';
@@ -8,6 +9,7 @@ import { cores } from '../../constants/tema';
 // e o usuário é levado ao login. A proteção fica só aqui, e não em cada tela.
 export default function LayoutPrivado() {
   const { usuario, carregando } = useAuth();
+  useAgendaDeNotificacoes(); // RF20: agenda da notificação diária, só com alguém logado
   if (carregando) return <TelaCarregando />;
   if (!usuario) return <Redirect href="/login" />;
 
@@ -20,6 +22,7 @@ export default function LayoutPrivado() {
       <Stack.Screen name="retirada/[itemId]" options={{ title: 'Retirada' }} />
       <Stack.Screen name="locais" options={{ title: 'Locais' }} />
       <Stack.Screen name="usuarios" options={{ title: 'Usuários' }} />
+      <Stack.Screen name="relatorio" options={{ title: 'Relatório do inventário' }} />
     </Stack>
   );
 }

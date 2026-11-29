@@ -4,6 +4,7 @@ import { supabaseConfigurado } from '../data/supabase';
 import { emailValido, senhaValida } from '../utils/validacao';
 import { erroDeValidacao, lancarSeHouverErros, comMensagem, ehFalhaDeConexao } from './erros';
 import { apagarCopiaLocal, prepararCopiaLocal } from './sincronizacaoService';
+import { cancelarTodas as cancelarNotificacoes } from './notificacoesService';
 
 // Sessão do usuário com o Supabase Auth (ADR-005, ADR-009).
 // E-mail e senha ficam só no Supabase; o aparelho guarda apenas a sessão (tokens) e uma
@@ -29,9 +30,11 @@ async function carregarPerfil(sessao) {
   return usuario;
 }
 
-// Ao sair, apaga também a cópia dos dados do servidor guardada no aparelho (ADR-002).
+// Ao sair, apaga também a cópia dos dados do servidor guardada no aparelho (ADR-002) e
+// cancela as notificações agendadas (RF20), que eram da conta que saiu.
 async function encerrarSessao() {
   await autenticacaoRepo.sair();
+  await cancelarNotificacoes();
   await usuariosRepo.apagarPerfilDoAparelho();
   await apagarCopiaLocal();
 }

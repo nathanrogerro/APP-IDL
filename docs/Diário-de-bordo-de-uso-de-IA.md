@@ -4,7 +4,7 @@
 |---|---|
 | Entrega 1 — Tema, PRD, ADRs e protótipo | [01 a 05](#registro-01--definição-do-problema-e-público-alvo) |
 | Entrega 2 — Revisão dos documentos e implementação das telas | [06 a 15](#entrega-2) |
-| Entrega 3 — Banco relacional e aplicativo final | [16 a 21](#entrega-3) |
+| Entrega 3 — Banco relacional e aplicativo final | [16 a 22](#entrega-3) |
 
 ---
 
@@ -756,4 +756,39 @@ Nada.
 ### Por quê
 
 O enunciado pede autenticação funcionando, e a recuperação de senha está no PRD desde a Entrega 1. Por código, e não por link, porque no Expo Go o link do e-mail não teria um endereço fixo para abrir o app (ADR-005).
+
+---
+
+## Registro 22 — Notificação diária, relatório em PDF e revisão dos requisitos
+
+### O que foi pedido à IA
+
+A IA perguntou à equipe o que fazer com os dois requisitos do PRD que ainda não estavam no app (RF20, notificação diária, e RF25, exportar o inventário em CSV), como fazer o tutorial e o que fazer com o RNF27, que falava em testes com Jest. A equipe decidiu:
+
+- fazer a notificação diária (RF20);
+- trocar a exportação em CSV por um relatório em **PDF**, que aparece primeiro na tela e depois é compartilhado por um ícone;
+- fazer o tutorial só com texto;
+- revisar o RNF27, em vez de colocar o Jest no projeto.
+
+### O que veio da IA
+
+**Notificação diária (RF20).** A IA explicou que a notificação local não roda código na hora de aparecer, então o texto precisa ser montado quando ela é agendada. Propôs agendar os próximos 7 dias às 8h, calculando para cada dia o que estará vencido, vencendo ou atrasado, e refazer a agenda sempre que o app abre, sincroniza ou o usuário muda a opção. Ao ligar a opção no Perfil, o app pede a permissão do aparelho; se ela for negada, a opção continua desligada e aparece o botão "Abrir configurações". Ao sair da conta, as notificações agendadas são canceladas.
+
+**Relatório do inventário (RF25).** Nova tela, aberta pelo Perfil, só para Administrador e Técnico: totais, itens agrupados por local com a situação de cada um (vencido, vence em X dias, sem saldo, abaixo do mínimo) e as devoluções atrasadas. O ícone de compartilhar no cabeçalho gera o PDF, com o mesmo conteúdo em tabelas, e abre o menu de compartilhar do aparelho.
+
+Os módulos novos (`expo-notifications`, `expo-print` e `expo-sharing`) são carregados só quando usados, dentro de `try/catch`, pelo que aconteceu com o `expo-sqlite` na Entrega 2. Os testes (8 casos) cobriram o texto e os dias da notificação, a permissão negada, as permissões do relatório, os totais e a situação dos itens e a geração do PDF. Um dos testes encontrou um erro antes de chegar ao celular: o primeiro código carregava os módulos com `require(nome)`, que o Metro não aceita; a IA trocou por um `require` com o nome escrito para cada módulo.
+
+A IA também revisou o PRD (RF20, RF25, RNF17, RNF27, US11, matriz de permissões e mapa de telas, que passou a ter 11 telas privadas), com um registro de revisão, e o plano da Entrega 3.
+
+### O que foi aceito
+
+A notificação com a agenda de 7 dias e a tela do relatório com o PDF.
+
+### O que foi recusado ou alterado
+
+A exportação em CSV, prevista desde a Entrega 1, foi trocada pelo relatório em PDF por decisão da equipe. A IA tinha sugerido colocar os testes no repositório; a equipe preferiu só revisar o RNF27.
+
+### Por quê
+
+O PDF pode ser enviado e lido direto, sem abrir numa planilha, e o relatório na tela permite conferir antes de compartilhar. A notificação cumpre o RF20, que estava com prioridade Média no PRD, e trata a permissão negada, como o enunciado pede para recursos nativos.
 

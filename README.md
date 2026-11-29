@@ -118,6 +118,8 @@ O editor do painel não guarda histórico. Toda mudança na função é feita pr
 
 **Se a leitura falhar**, o app mostra o código do erro no modo de desenvolvimento: `código 404` sem mais nada = a função não existe com o nome `extrair-rotulo`; `código 401` = token recusado (confira o passo 4); `código 502, Gemini — …` = o Google recusou ou demorou em todos os modelos tentados (o detalhe lista cada um; mais informações em **Edge Functions → extrair-rotulo → Logs**). Cada chamada registra nos Logs a versão da função (`extrair-rotulo versão …`), o modelo tentado e quanto tempo o Gemini levou; se a versão não for a do arquivo do repositório, a função publicada está desatualizada.
 
+**Aviso amarelo ao ligar a notificação diária:** o Expo Go avisa que o `expo-notifications` não é totalmente suportado nele. O aviso trata das notificações push (remotas); a notificação local do LabSto (RF20) funciona no Expo Go.
+
 **Projeto pausado:** o plano gratuito do Supabase pausa projetos sem uso por 7 dias. Se o app não conseguir carregar os dados, abra o painel do Supabase e clique em **Resume project**; os dados são preservados.
 
 ---
@@ -133,7 +135,7 @@ O editor do painel não guarda histórico. Toda mudança na função é feita pr
 | Autenticação | **Supabase Auth** (Entrega 3) | [ADR-005](docs/03-ADRs/ADR%20005%20—%20Navegação%20e%20rotas%20protegidas.md), [ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md) |
 | IA | **Google Gemini** via **Edge Function** do Supabase (Entrega 3) | [ADR-006](docs/03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md) |
 | API externa | **PubChem** (Entrega 3) | [ADR-007](docs/03-ADRs/ADR%20007%20—%20API%20externa.md) |
-| Recursos nativos | Câmera (`expo-camera`) e notificações locais (`expo-notifications`) | [PRD — RF08, RF20](docs/01-PRD.md) |
+| Recursos nativos | Câmera (`expo-camera`), notificações locais (`expo-notifications`), PDF e compartilhamento (`expo-print`, `expo-sharing`) | [PRD — RF08, RF20, RF25](docs/01-PRD.md) |
 | Estado | React Context (apenas sessão) + hooks | [ADR-004](docs/03-ADRs/ADR%20004%20—%20Arquitetura%20em%20camadas.md) |
 
 ---
@@ -157,7 +159,7 @@ app/            telas e rotas (Expo Router)
 components/     componentes visuais reutilizáveis
 hooks/          acesso a dados para as telas
 services/       regras de negócio
-data/           banco local (arquivo JSON), dados de exemplo e repositórios
+data/           repositórios: Supabase, cópia local (arquivo JSON), IA, PubChem, PDF e notificações
 context/        sessão do usuário
 constants/      cores, estilos e textos fixos
 utils/          funções de data, texto e validação

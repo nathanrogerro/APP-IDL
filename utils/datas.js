@@ -9,9 +9,9 @@ function doisDigitos(n) {
   return String(n).padStart(2, '0');
 }
 
-// Data de hoje no fuso do aparelho, no formato 'AAAA-MM-DD'.
-export function hojeISO() {
-  const d = new Date();
+// Data de hoje no fuso do aparelho, no formato 'AAAA-MM-DD'. `d` permite calcular para
+// outro momento (usado nos testes e na agenda de notificações).
+export function hojeISO(d = new Date()) {
   return `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
 }
 

@@ -114,7 +114,7 @@ Para reagentes, o app consulta a base pública **PubChem** e mostra fórmula, ma
 |---|---|---|
 | RF18 | O sistema deve **alertar no app** sobre itens com vencimento próximo, com prazo configurável pelo usuário. | Alta |
 | RF19 | O sistema deve **marcar como vencidos** itens com validade ultrapassada. | Alta |
-| RF20 | O sistema deve enviar **notificação local** diária com o resumo de itens vencendo e devoluções atrasadas, se o usuário permitir notificações. | Média |
+| RF20 | O sistema deve enviar **notificação local** diária, às 8h, com o resumo de itens vencidos, vencendo e devoluções atrasadas, se o usuário ativar a opção e o aparelho permitir notificações. | Média |
 | RF21 | O sistema deve alertar quando a quantidade ficar **abaixo do estoque mínimo** definido no item. | Baixa |
 
 ### 6.5 Busca, histórico e consulta externa
@@ -124,7 +124,7 @@ Para reagentes, o app consulta a base pública **PubChem** e mostra fórmula, ma
 | RF22 | O sistema deve permitir **buscar** por nome, tipo e local, com filtros combináveis. | Alta |
 | RF23 | O sistema deve exibir o **histórico de movimentação** de cada item (cadastro, edição, retirada, devolução, consumo, exclusão), com usuário e data/hora. | Alta |
 | RF24 | O sistema deve exibir um **painel** com totais: itens, vencendo, vencidos, emprestados, atrasados e abaixo do mínimo, além das movimentações recentes. | Média |
-| RF25 | O sistema deve **exportar** o inventário em CSV e abrir a opção de compartilhar o arquivo. | Baixa |
+| RF25 | O sistema deve mostrar o **relatório do inventário** na tela e, por um ícone de compartilhar, gerar o relatório em **PDF** e abrir o menu de compartilhar do aparelho. | Baixa |
 | RF26 | Para reagentes, o sistema deve **consultar a PubChem** (pelo número CAS ou, sem CAS, pelo nome) e exibir fórmula molecular, massa molar e classificação de perigo GHS, com indicação de carregamento e mensagem de erro ([ADR-007](03-ADRs/ADR%20007%20—%20API%20externa.md)). | Alta |
 
 ### Matriz de permissões
@@ -136,7 +136,7 @@ Para reagentes, o app consulta a base pública **PubChem** e mostra fórmula, ma
 | Cadastrar / editar / excluir locais | Sim | Sim | Não |
 | Registrar retirada / devolução / consumo | Sim | Sim | Sim |
 | Buscar, ver histórico e dados da PubChem | Sim | Sim | Sim |
-| Exportar CSV | Sim | Sim | Não |
+| Relatório do inventário (tela e PDF) | Sim | Sim | Não |
 
 ---
 
@@ -180,7 +180,7 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 | ID | Requisito |
 |---|---|
 | RNF16 | ~~Disponibilidade mensal de 99%~~ — **removido**, substituído pelo RNF32. |
-| RNF17 | ~~Exportação semanal em JSON~~ — **removido**; o backup é a exportação manual em CSV (RF25). |
+| RNF17 | ~~Exportação semanal em JSON~~ — **removido**; os dados ficam no Supabase, e o relatório em PDF (RF25) registra o inventário de uma data. |
 | RNF32 | Falha ou indisponibilidade da **IA** ou da **PubChem** não pode impedir nenhum fluxo principal: o cadastro manual e o detalhe do item continuam funcionando. |
 | RNF18 | Operar dentro do **plano gratuito do Supabase** (banco de até **500 MB**), com o projeto mantido ativo: o plano gratuito pausa projetos sem uso por **7 dias**, e a equipe confere o projeto antes de cada apresentação. |
 | RNF19 | **0 bytes** gravados em armazenamento de arquivos (Supabase Storage); a foto do rótulo nunca é armazenada. |
@@ -203,7 +203,7 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 
 | ID | Requisito |
 |---|---|
-| RNF27 | As regras de negócio ficam isoladas na camada de serviços ([ADR-004](03-ADRs/ADR%20004%20—%20Arquitetura%20em%20camadas.md)) e têm **testes automatizados** (Jest) cobrindo, no mínimo, os critérios de aceite das US05, US06 e US07. |
+| RNF27 | As regras de negócio ficam isoladas na camada de serviços ([ADR-004](03-ADRs/ADR%20004%20—%20Arquitetura%20em%20camadas.md)). As regras das US05 e US06 (saldo, retirada, consumo, devolução) e as de acesso são garantidas pelo banco e têm **teste automatizado** no repositório ([`supabase/teste-regras.mjs`](../supabase/teste-regras.mjs), executado num PostgreSQL real). |
 | RNF28 | Nova versão testável em **≤ 15 min** via Expo Go. |
 
 ---
@@ -318,10 +318,11 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 ---
 
 ### US11 — Exportar inventário
-**Como** professor, **quero** exportar o inventário **para** abrir em uma planilha ou enviar à coordenação.
+**Como** professor, **quero** ver e compartilhar o relatório do inventário **para** enviá-lo à coordenação ou guardar a situação de uma data.
 
 **Critérios de aceite**
-- [ ] **Dado** perfil Administrador ou Técnico, **quando** toco em "Exportar CSV", **então** o app gera o arquivo e abre o menu de compartilhamento do aparelho.
+- [ ] **Dado** perfil Administrador ou Técnico, **quando** abro "Relatório do inventário" no Perfil, **então** vejo os totais, os itens por local com a situação de cada um e as devoluções atrasadas.
+- [ ] **Dado** o relatório na tela, **quando** toco no ícone de compartilhar, **então** o app gera o PDF e abre o menu de compartilhamento do aparelho.
 - [ ] **Dado** perfil Estudante, **quando** abro o perfil, **então** a opção não aparece.
 
 ---
@@ -355,10 +356,11 @@ As telas abaixo substituem o fluxo do protótipo da Entrega 1. Foram **acrescent
 | 6 | Retirada / consumo | `/(app)/retirada/[itemId]` | `itemId` | RF14, RF16 | — |
 | 7 | Empréstimos | `/(app)/(tabs)/emprestimos` | `filtro` (opcional: `abertos`, `atrasados`, `meus`) | RF15, RF17 | Sim |
 | 8 | Locais | `/(app)/locais` | — | RF12 | Sim |
-| 9 | Perfil e configurações | `/(app)/(tabs)/perfil` | — | RF06, RF18, RF20, RF25 | — |
+| 9 | Perfil e configurações | `/(app)/(tabs)/perfil` | — | RF06, RF18, RF20 | — |
 | 10 | Usuários (só Admin) | `/(app)/usuarios` | — | RF05 | Sim |
+| 11 | Relatório do inventário (Admin e Técnico) | `/(app)/relatorio` | — | RF25 | Sim |
 
-São **10 telas privadas** além de login e cadastro (o mínimo exigido é 5).
+São **11 telas privadas** além de login e cadastro (o mínimo exigido é 5).
 
 ### Fluxo principal
 
@@ -390,7 +392,7 @@ Inventário ──(botão +)──► Formulário (novo)  ou  Cadastro por foto 
 - Busca por nome, tipo e local
 - Histórico de movimentação imutável por item
 - Consulta de dados de reagentes na PubChem
-- Exportação do inventário em CSV
+- Relatório do inventário na tela e em PDF para compartilhar
 - **Um laboratório** por instalação
 
 ### Não escopo (fora do MVP)
@@ -406,7 +408,7 @@ Inventário ──(botão +)──► Formulário (novo)  ou  Cadastro por foto 
 - Geração e impressão de etiquetas
 - Agendamento de uso de equipamentos
 - Relatórios avançados e dashboards analíticos
-- Backup automático agendado (exige plano pago); o backup é a exportação manual em CSV
+- Backup automático agendado (exige plano pago); os dados ficam no Supabase, e o relatório em PDF registra o inventário de uma data
 
 ---
 
@@ -433,6 +435,18 @@ Revisão feita na troca do Firebase pelo PostgreSQL no Supabase ([ADR-009](03-AD
 | RNF02 | Saiu o caso do servidor "dormindo" do Render; ficam o progresso, o cancelamento e o tempo limite de 60 s | A função da IA passou para o Supabase, que não tem essa espera ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
 | RNF15 | A chave do Gemini fica nos Secrets das Edge Functions do Supabase | Mesmo motivo |
 | RNF31 | Só Administrador e Técnico usam a IA; o limite diário é contado no banco | A leitura do rótulo faz parte do cadastro de itens (matriz de permissões); o contador em memória do Render se perdia ao reiniciar |
+
+### Revisão de 29/11 (noite) — implementação final
+
+Revisão feita ao implementar os últimos requisitos da Entrega 3.
+
+| Item | Mudança | Motivo |
+|---|---|---|
+| RF25, US11 | Exportação em CSV → **relatório na tela e em PDF**, compartilhado por um ícone | Decisão da equipe: o PDF pode ser enviado e lido direto, sem abrir numa planilha, e o relatório na tela permite conferir antes de compartilhar |
+| RF20, US07 | A notificação sai às **8h**; o app agenda os próximos 7 dias e refaz a agenda ao abrir, sincronizar ou mudar a opção | Notificação local não roda código na hora de aparecer: o texto é calculado quando é agendada |
+| RNF17 | O backup deixou de ser "a exportação em CSV" | O RF25 mudou para PDF; os dados ficam no Supabase |
+| RNF27 | Jest → teste automatizado das regras no banco (`supabase/teste-regras.mjs`) | Com o banco relacional, as regras de saldo, empréstimo e acesso passaram a ser garantidas pelo banco, e o teste delas roda num PostgreSQL real. A US07 (alerta de validade) é calculada no app e foi testada durante o desenvolvimento, fora do repositório |
+| Mapa de telas | Nova tela 11, Relatório do inventário | RF25 |
 
 ### Revisão de 30/10 — implementação das telas
 

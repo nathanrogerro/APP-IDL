@@ -3,6 +3,8 @@ import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '../../../context/AuthContext';
 import { usePreferencias } from '../../../hooks/useUsuarios';
+import { usePermissaoDeNotificacoes } from '../../../hooks/useNotificacoes';
+import { Aviso } from '../../../components/Aviso';
 import { useFerramentasDeDemonstracao } from '../../../hooks/useBanco';
 import { Campo } from '../../../components/Campo';
 import { Chip } from '../../../components/Seletor';
@@ -21,10 +23,11 @@ function iniciais(nome) {
 }
 
 // Perfil e configurações: prazo do alerta de validade (RF18, RNF21), notificação diária (RF20),
-// acesso a Locais e Usuários, ferramentas de demonstração e logout (RF06).
+// acesso a Locais, Relatório do inventário (RF25) e Usuários, ferramentas de demonstração e logout (RF06).
 export default function Perfil() {
   const { usuario, sair, pode } = useAuth();
   const preferencias = usePreferencias();
+  const permissao = usePermissaoDeNotificacoes();
   const demo = useFerramentasDeDemonstracao();
   const [dias, setDias] = useState(String(usuario.diasAlertaValidade));
 
@@ -37,9 +40,16 @@ export default function Perfil() {
     if (r.ok) mostrarToast('Prazo do alerta atualizado');
   }
 
+  // RF20: ao ligar, pede a permissão do aparelho antes de gravar a preferência. Negada, a opção
+  // continua desligada e a tela explica como liberar nas configurações.
   async function alternarNotificacoes(ativo) {
+    permissao.limpar();
+    if (ativo) {
+      const p = await permissao.executar();
+      if (!p.ok) return;
+    }
     const r = await preferencias.executar({ notificacoesAtivas: ativo });
-    if (r.ok) mostrarToast(ativo ? 'Notificação diária ativada' : 'Notificação diária desativada');
+    if (r.ok) mostrarToast(ativo ? 'Notificação diária ativada (às 8h)' : 'Notificação diária desativada');
   }
 
   const prazoAlterado = dias !== String(usuario.diasAlertaValidade);
@@ -92,18 +102,30 @@ export default function Perfil() {
           <ItemDeMenu
             icone="notifications-outline"
             titulo="Notificação diária"
-            descricao="Resumo de itens vencendo e devoluções atrasadas"
+            descricao="Às 8h: itens vencidos, vencendo e devoluções atrasadas"
             ultimo
             direita={
               <Switch
                 value={usuario.notificacoesAtivas}
                 onValueChange={alternarNotificacoes}
-                disabled={preferencias.executando}
+                disabled={preferencias.executando || permissao.executando}
                 trackColor={{ true: cores.primaria }}
                 accessibilityLabel="Notificação diária"
               />
             }
           />
+          {permissao.erro ? (
+            <Aviso tom="alerta" texto={permissao.erro} estilo={{ marginTop: espaco.sm, marginBottom: 0 }}>
+              <Botao
+                titulo="Abrir configurações"
+                icone="settings-outline"
+                variante="secundario"
+                compacto
+                onPress={permissao.abrirConfiguracoes}
+                estilo={{ alignSelf: 'flex-start', marginTop: espaco.sm }}
+              />
+            </Aviso>
+          ) : null}
         </Cartao>
       </Secao>
 
@@ -114,8 +136,17 @@ export default function Perfil() {
             titulo="Locais"
             descricao="Salas, armários e prateleiras"
             onPress={() => router.push('/locais')}
-            ultimo={!pode('gerenciarUsuarios')}
+            ultimo={!pode('exportar') && !pode('gerenciarUsuarios')}
           />
+          {pode('exportar') ? (
+            <ItemDeMenu
+              icone="document-text-outline"
+              titulo="Relatório do inventário"
+              descricao="Ver na tela e compartilhar em PDF"
+              onPress={() => router.push('/relatorio')}
+              ultimo={!pode('gerenciarUsuarios')}
+            />
+          ) : null}
           {pode('gerenciarUsuarios') ? (
             <ItemDeMenu
               icone="people-outline"
