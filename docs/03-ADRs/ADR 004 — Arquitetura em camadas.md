@@ -1,14 +1,14 @@
 # ADR 004 — Arquitetura em camadas
 
-**Status:** Aceita · **Data:** 24/10 · **Revisada:** 30/10 (banco local trocado do SQLite por um arquivo JSON, [ADR-002](ADR%20002%20—%20Persistencia%20local%20remota.md); a troca ficou restrita à pasta `data/`, como esta ADR previa)
+**Status:** Aceita · **Data:** 24/10 · **Revisada:** 30/10 (banco local trocado do SQLite por um arquivo JSON, [ADR-002](ADR%20002%20—%20Persistencia%20local%20remota.md); a troca ficou restrita à pasta `data/`, como esta ADR previa) · 28/11 (banco remoto passou a ser o PostgreSQL no Supabase, [ADR-009](ADR%20009%20—%20Banco%20de%20dados%20relacional.md))
 
 ## Resumo
 
-No contexto de um app que começa usando apenas um banco local e na Entrega 3 passa a usar Firestore, Firebase Authentication, uma LLM e uma API externa, diante da necessidade de trocar a fonte dos dados sem reescrever as telas e de manter as regras de negócio em um único lugar, decidimos por uma **arquitetura em quatro camadas — telas, hooks, serviços e repositórios — com estado global apenas para a sessão (React Context)**, para alcançar telas simples, regras testáveis e uma troca de banco localizada, aceitando mais arquivos e um pouco mais de código do que acessar o banco direto das telas.
+No contexto de um app que começa usando apenas um banco local e na Entrega 3 passa a usar um banco remoto com autenticação (PostgreSQL e Supabase Auth), uma LLM e uma API externa, diante da necessidade de trocar a fonte dos dados sem reescrever as telas e de manter as regras de negócio em um único lugar, decidimos por uma **arquitetura em quatro camadas — telas, hooks, serviços e repositórios — com estado global apenas para a sessão (React Context)**, para alcançar telas simples, regras testáveis e uma troca de banco localizada, aceitando mais arquivos e um pouco mais de código do que acessar o banco direto das telas.
 
 ## Contexto
 
-- O app é construído primeiro com telas, navegação e persistência local (**fase local**); a Entrega 3 acrescenta Firestore, autenticação, IA e PubChem. **A mesma tela precisa funcionar nas duas fases.**
+- O app é construído primeiro com telas, navegação e persistência local (**fase local**); a Entrega 3 acrescenta banco remoto, autenticação, IA e PubChem. **A mesma tela precisa funcionar nas duas fases.**
 - As regras de negócio (saldo, datas, exclusão lógica, histórico) aparecem em mais de uma tela. Se ficarem nas telas, serão duplicadas e divergirão.
 - O enunciado exige estados de **carregamento, vazio e erro** em todas as listagens (RNF29); se cada tela implementar do seu jeito, algum será esquecido.
 - Na apresentação final, **qualquer integrante pode ser questionado sobre qualquer parte**: o código precisa ter uma organização fácil de explicar.
@@ -17,7 +17,7 @@ No contexto de um app que começa usando apenas um banco local e na Entrega 3 pa
 
 | # | Alternativa | Por que não |
 |---|---|---|
-| A | **Telas acessam o banco diretamente** | Mais rápido de escrever agora, mas a troca para o Firestore na Entrega 3 exigiria reescrever as 10 telas; regras ficariam espalhadas |
+| A | **Telas acessam o banco diretamente** | Mais rápido de escrever agora, mas a troca para o banco remoto na Entrega 3 exigiria reescrever as 10 telas; regras ficariam espalhadas |
 | B | **Camadas + biblioteca de estado global** (Redux, Zustand) | O único estado realmente compartilhado é a sessão. Uma biblioteca a mais é complexidade e mais um conceito para defender, sem ganho |
 | **C** | **Camadas + React Context só para a sessão** | **Escolhida** |
 
@@ -41,7 +41,7 @@ No contexto de um app que começa usando apenas um banco local e na Entrega 3 pa
 └──────────────┬───────────────────────────────────────────────────┘
                │ chamam
 ┌──────────────▼────── REPOSITÓRIOS (data/) ───────────────────────┐
-│ Leem e gravam. Fase local: arquivo JSON. Entrega 3: + Firestore. │
+│ Leem e gravam. Fase local: arquivo JSON. Entrega 3: + Supabase.  │
 └──────────────────────────────────────────────────────────────────┘
 
   AuthContext (context/): quem está logado, disponível para todo o app
@@ -50,7 +50,7 @@ No contexto de um app que começa usando apenas um banco local e na Entrega 3 pa
 | Camada | Responsabilidade | Não pode |
 |---|---|---|
 | **Telas** | Exibir dados, capturar ações, navegar | Acessar banco, conter regra de negócio |
-| **Hooks** | Buscar dados para a tela e controlar carregando / erro / vazio; recarregar quando a tela volta ao foco | Conhecer SQL ou Firestore |
+| **Hooks** | Buscar dados para a tela e controlar carregando / erro / vazio; recarregar quando a tela volta ao foco | Saber qual banco existe por baixo |
 | **Serviços** | Validar regras, montar transações, registrar movimentações, chamar IA e PubChem | Importar componentes visuais |
 | **Repositórios** | Executar consultas e gravações; filtrar `arquivado` | Decidir se uma operação é permitida |
 
@@ -91,12 +91,13 @@ Um único componente recebe `carregando`, `erro`, `vazio` e `onTentarNovamente` 
 | Telas | Implementadas, com espaços reservados para IA, PubChem, notificação e exportação | Só preenchem esses espaços; navegação e layout não mudam |
 | Hooks | Implementados | Sem mudanças |
 | Serviços | Regras de saldo, datas, histórico e exclusão | + checagem de perfil, chamada à IA e à PubChem |
-| Repositórios | Arquivo JSON local | Arquivo local (cache) + Firestore + sincronização |
-| AuthContext | Usuário de exemplo escolhido pelo e-mail no login (sem senha) | Firebase Authentication com sessão persistente |
+| Repositórios | Arquivo JSON local | Arquivo local (cache) + PostgreSQL no Supabase (funções do banco para gravar) + sincronização |
+| AuthContext | Usuário de exemplo escolhido pelo e-mail no login (sem senha) | Supabase Auth com sessão persistente |
 
 ## Consequências
 
 - **Ganho:** A troca do banco na Entrega 3 fica restrita a `data/` e `context/`. Isso já se confirmou em 30/10, quando o SQLite foi trocado pelo arquivo JSON ([ADR-002](ADR%20002%20—%20Persistencia%20local%20remota.md)) sem alterar a lógica de telas, hooks ou serviços.
+- **Ganho:** A troca do Firebase pelo Supabase, decidida em 28/11 ([ADR-009](ADR%20009%20—%20Banco%20de%20dados%20relacional.md)), também fica restrita a `data/`, `services/authService.js` e `context/`, porque as telas nunca souberam qual banco existia por baixo.
 - **Ganho:** As regras de negócio ficam em `services/`, que pode ser testado com Jest sem abrir o app (RNF27).
 - **Ganho:** Estados de carregamento, vazio e erro ficam padronizados em todas as listagens.
 - **Ganho:** A organização é simples de explicar: "a tela pede ao hook, o hook ao serviço, o serviço ao repositório".

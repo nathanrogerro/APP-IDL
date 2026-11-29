@@ -1,6 +1,6 @@
 # ADR 008 — Atribuição de perfis de usuário
 
-**Status:** Aceita · **Data:** 30/10
+**Status:** Aceita · **Data:** 30/10 · **Revisada:** 28/11 (regras garantidas pelo banco relacional, [ADR-009](ADR%20009%20—%20Banco%20de%20dados%20relacional.md))
 
 ## Resumo
 
@@ -23,20 +23,22 @@ No contexto de um app com três perfis de acesso (Administrador, Técnico e Estu
 
 ## Solução
 
-1. O formulário de cadastro **não tem** campo de perfil. O documento em `usuarios/{uid}` é criado com `perfil: "estudante"` e `ativo: true`.
+1. O formulário de cadastro **não tem** campo de perfil. O registro em `usuarios` é criado **pelo próprio banco**, por um gatilho na tabela de contas do Supabase Auth, sempre com `perfil = 'estudante'` e `ativo = true`. O app não tem permissão de inserir em `usuarios`, então não há como criar a conta com outro perfil.
 2. O Administrador acessa a tela **Usuários** (a partir do Perfil) e pode alterar o perfil e desativar contas (RF05).
-3. O **primeiro Administrador** é definido manualmente, editando o documento dele no console do Firebase. Esse passo fica documentado no README.
+3. O **primeiro Administrador** é definido manualmente no **SQL Editor** do painel do Supabase, com um comando `update` (documentado no README). Comandos do painel não têm usuário logado, e é só nesse caso que o gatilho de proteção permite mudar um perfil sem ser Administrador.
 4. Um usuário com `ativo: false` é desconectado ao entrar e vê "Conta desativada. Procure o responsável pelo laboratório." (US12).
-5. **Security Rules (Entrega 3)** garantem a regra também no servidor, e não só na interface:
-   - um usuário só pode criar o próprio documento, e apenas com `perfil == "estudante"`;
-   - um usuário pode alterar o próprio nome e as configurações, mas **não** `perfil` nem `ativo`;
-   - somente quem tem `perfil == "admin"` pode alterar `perfil` e `ativo` de outros usuários.
+5. **Regras do banco** ([`supabase/01-esquema.sql`](../../supabase/01-esquema.sql) e [`02-regras-de-acesso.sql`](../../supabase/02-regras-de-acesso.sql)) garantem a regra também no servidor, e não só na interface:
+   - o registro nasce sempre como Estudante (gatilho do cadastro);
+   - um usuário pode alterar o próprio nome e as preferências, mas **não** `perfil` nem `ativo`;
+   - somente o Administrador altera `perfil` e `ativo` de outros usuários, e nunca os da própria conta (evita que o laboratório fique sem Administrador por engano);
+   - ninguém altera o nome ou as preferências de outra pessoa;
+   - uma conta desativada não lê nem grava nenhum dado do inventário.
 
 ## Consequências
 
 - **Ganho:** Ninguém se torna Administrador ou Técnico sem a ação de um Administrador.
 - **Ganho:** Estudantes, que são a maioria, usam o app imediatamente após o cadastro.
-- **Ganho:** A regra vale no servidor (Security Rules), não apenas escondendo botões.
+- **Ganho:** A regra vale no servidor (gatilhos e regras de acesso do banco), não apenas escondendo botões. Os casos acima foram testados num PostgreSQL real ([`supabase/teste-regras.mjs`](../../supabase/teste-regras.mjs)).
 - **Custo:** O Administrador precisa promover cada técnico manualmente.
-- **Custo:** A criação do primeiro Administrador é um passo manual no console do Firebase.
-- **Custo:** A mudança de perfil vale no próximo acesso da pessoa (ou na próxima sincronização do documento `usuarios`).
+- **Custo:** A criação do primeiro Administrador é um passo manual no painel do Supabase.
+- **Custo:** No banco, a mudança de perfil vale na hora; na tela, vale quando o app da pessoa recarregar o registro dela (ao abrir o app ou na próxima sincronização).

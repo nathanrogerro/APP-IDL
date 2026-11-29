@@ -4,6 +4,7 @@
 |---|---|
 | Entrega 1 — Tema, PRD, ADRs e protótipo | [01 a 05](#registro-01--definição-do-problema-e-público-alvo) |
 | Entrega 2 — Revisão dos documentos e implementação das telas | [06 a 15](#entrega-2) |
+| Entrega 3 — Banco relacional e aplicativo final | [16](#entrega-3) |
 
 ---
 
@@ -560,3 +561,36 @@ O motivo usado no Registro 07 para descartar o AsyncStorage (buscar e filtrar ex
 ### Por quê
 
 O enunciado exige que o app rode no Expo Go, então nenhuma solução que dependesse do `expo-sqlite` funcionaria na correção. A troca também mostrou, na prática, o ganho da arquitetura em camadas da ADR-004: o banco mudou sem alterar a lógica das telas, dos hooks e dos serviços. A equipe passou a testar no celular antes de cada entrega, e não só no navegador.
+
+---
+
+# Entrega 3
+
+## Registro 16 — Troca do Firebase por um banco relacional
+
+### O que foi pedido à IA
+
+A equipe perguntou à IA como ficaria o LabSto com um banco de dados relacional, já que o enunciado aceita essa opção. Depois da resposta, a equipe decidiu usar o banco relacional e solicitou à IA que revisasse os documentos (PRD, ADRs e README) e criasse um documento com o plano da Entrega 3, sem fazer commit.
+
+### O que veio da IA
+
+Na primeira resposta, a IA mostrou as tabelas em SQL, comparou o modelo relacional com o do Firestore e apontou onde ele poderia rodar: Supabase (PostgreSQL com login e regras de acesso) ou um servidor próprio. Também recomendou **manter o Firebase**, por causa do prazo de dois dias e das oito ADRs já escritas.
+
+Depois da decisão da equipe, a IA:
+
+- pesquisou na documentação do Supabase os pontos que afetavam o projeto: o e-mail padrão só entrega para a equipe do projeto e no máximo 2 mensagens por hora; o plano gratuito pausa projetos parados por 7 dias; o guia oficial para Expo guarda a sessão com o `expo-sqlite`, que não funciona no Expo Go 58 para Android; e o modelo do e-mail só pode ser editado no plano gratuito com um servidor de e-mail (SMTP) próprio;
+- escreveu o banco em três arquivos SQL (tabelas, regras de acesso e funções) e os testou num PostgreSQL real, com 21 casos. Um dos testes encontrou um erro na função de edição de itens, corrigido antes da entrega dos documentos;
+- propôs que o app não grave direto em itens, empréstimos e movimentações: só funções do banco gravam, e elas sempre registram o histórico;
+- criou a ADR-009 (banco relacional), revisou as ADR-001 a 008, o PRD e o README, e criou a modelagem do banco e o plano da Entrega 3.
+
+### O que foi aceito
+
+O Supabase como back-end, a modelagem normalizada (com o nome do item no histórico como única cópia proposital), as regras de acesso por linha, as funções do banco para as gravações, a recuperação de senha por código (e não por link) e o servidor de e-mail Brevo. O banco local em arquivo JSON e a sincronização incremental foram mantidos, com uma margem de 2 minutos acrescentada pela IA para não perder gravações feitas durante uma sincronização.
+
+### O que foi recusado ou alterado
+
+A recomendação da IA de manter o Firebase não foi seguida. A equipe preferiu o banco relacional porque as regras de integridade (saldo nunca negativo, histórico imutável, perfil só alterado pelo Administrador) passam a valer no próprio banco, e não só no código do app.
+
+### Por quê
+
+O modelo do LabSto é relacional por natureza, e o enunciado aceita essa escolha. Como a implementação do Firebase ainda não tinha começado, a troca não descartou código. Pela arquitetura em camadas da ADR-004, ela fica restrita à pasta `data/` e à sessão. A pesquisa antes de escrever evitou repetir o problema do SQLite: a sessão do Supabase foi planejada desde o início para não depender do `expo-sqlite`.

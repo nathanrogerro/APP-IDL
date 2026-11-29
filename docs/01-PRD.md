@@ -82,7 +82,7 @@ Para reagentes, o app consulta a base pública **PubChem** e mostra fórmula, ma
 |---|---|---|
 | RF01 | O sistema deve permitir **login** com e-mail e senha. | Alta |
 | RF02 | O sistema deve permitir **cadastro de usuário** com nome, e-mail e senha. Toda conta nova recebe o perfil **Estudante** ([ADR-008](03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md)). | Alta |
-| RF03 | O sistema deve permitir **recuperação de senha** por link enviado ao e-mail. | Média |
+| RF03 | O sistema deve permitir **recuperação de senha** por código enviado ao e-mail. | Média |
 | RF04 | O sistema deve ter **três perfis**: Administrador (professor), Técnico e Estudante, com permissões distintas (ver [matriz](#matriz-de-permissões)). | Alta |
 | RF05 | O Administrador deve poder **alterar o perfil** e **desativar** usuários, em uma lista de usuários. | Alta |
 | RF06 | O sistema deve permitir **logout**. | Alta |
@@ -142,7 +142,7 @@ Para reagentes, o app consulta a base pública **PubChem** e mostra fórmula, ma
 
 ## 7. Requisitos não-funcionais
 
-Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celulares reais, Expo Go e plano gratuito do Firebase). Metas que exigiriam teste de carga ou infraestrutura paga foram ajustadas na revisão do PRD.
+Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celulares reais, Expo Go e planos gratuitos do Supabase e do Render). Metas que exigiriam teste de carga ou infraestrutura paga foram ajustadas na revisão do PRD.
 
 ### Desempenho
 
@@ -167,13 +167,13 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 | ID | Requisito |
 |---|---|
 | RNF09 | Senhas com mínimo de **8 caracteres**, incluindo **1 número** e **1 letra**, validadas no formulário antes do envio. |
-| RNF10 | **0 senhas** gravadas no Firestore ou no aparelho: autenticação e hash ficam 100% no Firebase Authentication. |
+| RNF10 | **0 senhas** gravadas nas tabelas do app ou no aparelho: autenticação e hash ficam 100% no Supabase Auth. |
 | RNF11 | A **sessão persiste** entre aberturas do app até o usuário fazer logout. Telas privadas são inacessíveis sem sessão ([ADR-005](03-ADRs/ADR%20005%20—%20Navegação%20e%20rotas%20protegidas.md)). |
-| RNF12 | **100%** do tráfego via **HTTPS** (Firebase, servidor da IA e PubChem). |
-| RNF13 | **100%** das coleções do Firestore protegidas por Security Rules que aplicam a matriz de permissões; **0 regras** `allow read, write: if true`. |
-| RNF14 | Link de recuperação de senha expira em **1 h**. |
-| RNF15 | **0 chaves de API** versionadas no repositório e **0 chaves secretas embutidas no app**: a chave da LLM existe apenas nas variáveis de ambiente do servidor intermediário ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)). A configuração do Firebase (incluindo seu `apiKey`) vai no app por exigência do próprio Firebase e não é secreta: ela só identifica o projeto, e o acesso aos dados é controlado pelas Security Rules (RNF13). |
-| RNF31 | O servidor da IA só atende requisições com **token válido do Firebase Authentication**, com limite de **30 extrações por usuário por dia**. |
+| RNF12 | **100%** do tráfego via **HTTPS** (Supabase, servidor da IA e PubChem). |
+| RNF13 | **100%** das tabelas do banco com **Row Level Security** ativada e regras que aplicam a matriz de permissões ([regras de acesso](../supabase/02-regras-de-acesso.sql)); **0 regras** que liberem leitura ou gravação para visitantes sem login. |
+| RNF14 | Código de recuperação de senha expira em **1 h**. |
+| RNF15 | **0 chaves de API** versionadas no repositório e **0 chaves secretas embutidas no app**: a chave da LLM existe apenas nas variáveis de ambiente do servidor intermediário ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)). O endereço do projeto Supabase e a sua **chave publicável** vão no app por exigência do próprio Supabase e não são segredo: só identificam o projeto, e o acesso aos dados é controlado pelas regras de acesso do banco (RNF13). A **chave secreta** do Supabase nunca vai para o app nem para o servidor da IA. |
+| RNF31 | O servidor da IA só atende requisições com **token válido do Supabase Auth** de uma **conta ativa**, com limite de **30 extrações por usuário por dia**. |
 
 ### Disponibilidade e dados
 
@@ -182,9 +182,9 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 | RNF16 | ~~Disponibilidade mensal de 99%~~ — **removido**, substituído pelo RNF32. |
 | RNF17 | ~~Exportação semanal em JSON~~ — **removido**; o backup é a exportação manual em CSV (RF25). |
 | RNF32 | Falha ou indisponibilidade da **IA** ou da **PubChem** não pode impedir nenhum fluxo principal: o cadastro manual e o detalhe do item continuam funcionando. |
-| RNF18 | Operar dentro da cota gratuita do Firestore: **≤ 50.000 leituras** e **≤ 20.000 gravações** por dia, com listas paginadas em **20 itens** por página. |
-| RNF19 | **0 bytes** gravados em Cloud Storage (o Storage exige plano Blaze); a foto do rótulo nunca é armazenada. |
-| RNF20 | O histórico de movimentação é **imutável**: nenhuma tela permite editar ou apagar entradas, e as Security Rules bloqueiam `update` e `delete` na coleção. |
+| RNF18 | Operar dentro do **plano gratuito do Supabase** (banco de até **500 MB**), com o projeto mantido ativo: o plano gratuito pausa projetos sem uso por **7 dias**, e a equipe confere o projeto antes de cada apresentação. |
+| RNF19 | **0 bytes** gravados em armazenamento de arquivos (Supabase Storage); a foto do rótulo nunca é armazenada. |
+| RNF20 | O histórico de movimentação é **imutável**: nenhuma tela permite editar ou apagar entradas, e um gatilho do banco recusa `UPDATE` e `DELETE` na tabela, até para o dono do banco. |
 | RNF21 | Alerta padrão de vencimento **30 dias** antes, configurável entre **7 e 180 dias**. |
 
 ### Compatibilidade e usabilidade
@@ -216,7 +216,7 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 **Critérios de aceite**
 - [ ] **Dado** e-mail e senha corretos, **quando** toco em "Entrar", **então** vejo o painel em ≤ 2 s.
 - [ ] **Dado** senha incorreta, **quando** tento entrar, **então** vejo "E-mail ou senha inválidos" (sem indicar qual está errado).
-- [ ] **Dado** muitas tentativas falhas seguidas, **quando** o Firebase bloqueia temporariamente, **então** vejo "Muitas tentativas. Tente novamente mais tarde."
+- [ ] **Dado** muitas tentativas falhas seguidas, **quando** o Supabase Auth limita temporariamente as tentativas, **então** vejo "Muitas tentativas. Tente novamente mais tarde."
 - [ ] **Dado** que já entrei antes e não fiz logout, **quando** reabro o app, **então** vou direto para o painel.
 
 ---
@@ -412,6 +412,21 @@ Inventário ──(botão +)──► Formulário (novo)  ou  Cadastro por foto 
 
 ## 11. Histórico de revisões
 
+### Revisão de 28/11 — banco de dados relacional
+
+Revisão feita na troca do Firebase pelo PostgreSQL no Supabase ([ADR-009](03-ADRs/ADR%20009%20—%20Banco%20de%20dados%20relacional.md)). Nenhum requisito funcional foi removido.
+
+| Item | Mudança | Motivo |
+|---|---|---|
+| RF03, RNF14 | Recuperação de senha por **código** enviado ao e-mail, e não por link | No Expo Go, o endereço do app muda conforme a rede, então um link no e-mail não teria destino fixo ([ADR-005](03-ADRs/ADR%20005%20—%20Navegação%20e%20rotas%20protegidas.md)) |
+| RNF10, RNF12, RNF15, RNF31 | Firebase Authentication → **Supabase Auth**; o servidor da IA também recusa contas desativadas | Troca de back-end ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
+| RNF13 | Security Rules do Firestore → **Row Level Security** em todas as tabelas | Equivalente no banco relacional |
+| RNF18 | Cota de leituras e gravações do Firestore → limite de 500 MB e pausa por inatividade do Supabase | São os limites do novo plano gratuito |
+| RNF19 | Cloud Storage → Supabase Storage | Troca de back-end; a foto continua sem ser armazenada |
+| RNF20 | Security Rules → gatilho do banco | A imutabilidade passa a valer até para o dono do banco |
+| US01 | "Firebase bloqueia" → "Supabase Auth limita as tentativas" | Troca de back-end |
+
+### Revisão de 30/10 — implementação das telas
 
 Revisão feita ao implementar as telas e ao conferir o PRD contra o enunciado da disciplina.
 
