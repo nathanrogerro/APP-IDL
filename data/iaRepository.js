@@ -67,7 +67,9 @@ export async function extrairRotulo(imagem, { signal, tempoLimiteMs } = {}) {
       // corpo vazio ou não JSON
     }
     const falha = new ErroDoServidor({ message: corpo.erro || error.message, code: 'ia', status: resposta.status });
-    falha.detalhe = corpo.detalhe || null;
+    // Sem `erro` no corpo, a resposta não veio da função (ex.: 404 do Supabase quando a função
+    // não existe com o nome `extrair-rotulo`); a mensagem dele vira o detalhe.
+    falha.detalhe = corpo.detalhe || (!corpo.erro && (corpo.message || corpo.msg)) || null;
     throw falha;
   }
   throw new ErroDoServidor({ message: error.message, code: 'ia', status: 0 });

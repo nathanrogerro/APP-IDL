@@ -69,7 +69,7 @@ A partir da Entrega 3, o repositório terá um arquivo `.env.example`: copie-o p
 | `EXPO_PUBLIC_SUPABASE_URL` | App (`.env`) | Endereço do projeto no Supabase (Project Settings → API) |
 | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | App (`.env`) | Chave publicável do Supabase. **Não é segredo**: o acesso aos dados é controlado pelas regras do banco. A chave **secreta** do Supabase nunca vai para o app |
 | `GEMINI_API_KEY` | **Somente** em Supabase → Edge Functions → Secrets | Chave do Gemini. Nunca fica no app nem no repositório ([ADR-006](docs/03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
-| `GEMINI_MODEL` (opcional) | Supabase → Edge Functions → Secrets | Modelo do Gemini usado na leitura do rótulo; sem ela, `gemini-2.5-flash` |
+| `GEMINI_MODEL` (opcional) | Supabase → Edge Functions → Secrets | Força um modelo do Gemini na leitura do rótulo; sem ela, a função tenta `gemini-flash-latest` e, se o Google responder 404, os modelos seguintes da lista do código |
 
 ### Configuração do banco de dados (Entrega 3)
 
@@ -99,10 +99,13 @@ A leitura do rótulo roda numa **Edge Function** do Supabase, que guarda a chave
 
 1. Em [aistudio.google.com](https://aistudio.google.com), crie a chave do Gemini num projeto do Google **sem faturamento** (o pior caso é a cota acabar, nunca uma cobrança).
 2. No Supabase, em **Edge Functions → Secrets**, cadastre `GEMINI_API_KEY` com a chave. Ela existe só ali.
-3. Em **Edge Functions → Deploy a new function → Via Editor**, dê o nome `extrair-rotulo`, apague o código de exemplo, cole o conteúdo de [`supabase/functions/extrair-rotulo/index.ts`](supabase/functions/extrair-rotulo/index.ts) e clique em **Deploy function**. Deixe ligada a verificação de JWT (padrão).
-4. O app não precisa de nenhuma variável nova: ele chama a função pelo cliente do Supabase.
+3. Em **Edge Functions → Deploy a new function → Via Editor**, dê o nome `extrair-rotulo`, apague o código de exemplo, cole o conteúdo de [`supabase/functions/extrair-rotulo/index.ts`](supabase/functions/extrair-rotulo/index.ts) e clique em **Deploy function**. Confira em **Overview** que o endereço termina em `/functions/v1/extrair-rotulo`: o nome dado na criação vira o endereço e não muda depois, nem renomeando.
+4. Em **Settings** da função, **desligue** "Verify JWT with legacy secret" e clique em **Save changes**. Essa opção só aceita tokens assinados com o segredo antigo do Supabase e recusaria o login do app; a própria função confere o usuário pelo banco (`registrar_extracao_ia()`), como o painel recomenda.
+5. O app não precisa de nenhuma variável nova: ele chama a função pelo cliente do Supabase.
 
-O editor do painel não guarda histórico. Toda mudança na função é feita primeiro no arquivo do repositório e depois colada de novo no painel.
+O editor do painel não guarda histórico. Toda mudança na função é feita primeiro no arquivo do repositório e depois colada de novo no painel (**Code → Deploy updates**).
+
+**Se a leitura falhar**, o app mostra o código do erro no modo de desenvolvimento: `código 404` sem mais nada = a função não existe com o nome `extrair-rotulo`; `código 401` = token recusado (confira o passo 4); `código 502, Gemini …` = o Google recusou o pedido (chave ou modelo; os detalhes ficam em **Edge Functions → extrair-rotulo → Logs**).
 
 **Projeto pausado:** o plano gratuito do Supabase pausa projetos sem uso por 7 dias. Se o app não conseguir carregar os dados, abra o painel do Supabase e clique em **Resume project**; os dados são preservados.
 

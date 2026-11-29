@@ -4,7 +4,7 @@
 |---|---|
 | Entrega 1 — Tema, PRD, ADRs e protótipo | [01 a 05](#registro-01--definição-do-problema-e-público-alvo) |
 | Entrega 2 — Revisão dos documentos e implementação das telas | [06 a 15](#entrega-2) |
-| Entrega 3 — Banco relacional e aplicativo final | [16 a 18](#entrega-3) |
+| Entrega 3 — Banco relacional e aplicativo final | [16 a 19](#entrega-3) |
 
 ---
 
@@ -635,7 +635,7 @@ A equipe perguntou se a chave do Gemini poderia ficar guardada no Supabase, em v
 
 ### O que veio da IA
 
-A IA pesquisou na documentação do Supabase e confirmou que as **Edge Functions** podem ser criadas e publicadas pelo editor do painel, sem linha de comando, que a chave pode ser guardada nos **Secrets** do projeto e que o Supabase confere o login antes de a função rodar. Mostrou também a vantagem sobre o Render: sem o servidor "dormindo" e sem mais uma conta.
+A IA pesquisou na documentação do Supabase e confirmou que as **Edge Functions** podem ser criadas e publicadas pelo editor do painel, sem linha de comando, que a chave pode ser guardada nos **Secrets** do projeto e que o Supabase podia conferir o login antes de a função rodar (ponto revisto no Registro 19). Mostrou também a vantagem sobre o Render: sem o servidor "dormindo" e sem mais uma conta.
 
 Depois, escreveu:
 
@@ -656,3 +656,37 @@ A decisão anterior, de usar o Render, foi alterada. O motivo para não usar as 
 ### Por quê
 
 A chave continua fora do app e do repositório, a demonstração não depende de acordar um servidor, e o grupo usa um fornecedor a menos. O limite diário no banco também deixou de se perder quando o servidor reinicia.
+
+---
+
+## Registro 19 — Leitura do rótulo falhando no teste no celular
+
+### O que foi pedido à IA
+
+No teste no celular, todo o app funcionou, menos a leitura do rótulo. A equipe relatou que a foto saía inteira, além da moldura mostrada na tela, que a IA não conseguia ler o rótulo e que parecia nem ter sido usada. Depois da primeira correção, a leitura passou a mostrar "erro 404", e a equipe enviou a tela de configuração da função no Supabase.
+
+### O que veio da IA
+
+Na primeira correção, a IA:
+
+- fez o app recortar a foto na área da moldura (com uma pequena folga) e enviar a imagem com mais resolução, mostrando a parte recortada para o usuário conferir antes de enviar;
+- passou a mostrar o código do erro e um detalhe no modo de desenvolvimento, para descobrir onde a leitura falhava.
+
+Com o "erro 404", a IA pesquisou e apontou duas causas possíveis:
+
+- a opção "Verify JWT with legacy secret", ligada no painel, só aceita tokens assinados com o segredo antigo do Supabase, e o próprio painel recomenda desligá-la quando a função confere o usuário no código, como a `extrair-rotulo` já fazia pelo banco;
+- o modelo `gemini-2.5-flash`, usado como padrão, só continua disponível para quem já o usava antes, e o Google responde 404 para chaves novas.
+
+A IA alterou a função para recusar logo no início pedidos sem token e para tentar outros modelos (`gemini-flash-latest` e os seguintes da lista) quando o Google responde 404. Também fez o app mostrar uma mensagem própria quando a função não é encontrada no servidor, e acrescentou 4 casos ao teste da função e 1 ao teste do app. O README ganhou um passo para desligar a verificação de JWT do painel e um guia para entender cada código de erro, e a ADR-006 registrou o ajuste.
+
+### O que foi aceito
+
+O recorte na moldura, o diagnóstico com código de erro, a verificação de JWT do painel desligada e a troca automática de modelo.
+
+### O que foi recusado ou alterado
+
+A afirmação do Registro 18 e da ADR-006 de que o Supabase confere o login antes de a função rodar foi corrigida: quem confere é o banco, chamado pela função com o token do usuário.
+
+### Por quê
+
+O teste no celular mostrou problemas que os testes simulados não pegavam: o enquadramento real da câmera e a configuração do painel. A troca automática de modelo evita que a leitura pare quando o Google retirar o modelo usado, e, quando a leitura falha, o cadastro manual continua funcionando, como pede o enunciado.

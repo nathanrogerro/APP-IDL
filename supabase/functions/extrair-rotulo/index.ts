@@ -9,10 +9,17 @@
 // oficial: o editor do painel não guarda histórico, então toda mudança é feita aqui primeiro.
 //
 // Segurança, em camadas:
-//   1. O Supabase confere o token do usuário antes de a função rodar (verificação de JWT ligada).
-//   2. A função chama `registrar_extracao_ia()` com o token do próprio usuário: o banco recusa
-//      Estudante, conta desativada e quem passou de 30 leituras no dia (supabase/04-ia.sql).
+//   1. Sem token de usuário no cabeçalho Authorization → 401, sem chamar o banco nem o Gemini.
+//   2. A função chama `registrar_extracao_ia()` com o token do próprio usuário: o banco confere o
+//      token e recusa token inválido, Estudante, conta desativada e quem passou de 30 leituras no
+//      dia (supabase/04-ia.sql). Por isso a opção "Verify JWT with legacy secret" do painel fica
+//      DESLIGADA: ela só aceita tokens assinados com o segredo antigo e recusaria os do Supabase
+//      Auth atual; a conferência é feita aqui, como o próprio painel recomenda.
 //   3. A resposta do Gemini é validada; fora do formato → 422, e o app segue para o cadastro manual.
+//
+// Modelo do Gemini: o Secret GEMINI_MODEL, se existir; senão, a lista MODELOS abaixo, em ordem.
+// Se o Google responder 404 (modelo retirado ou indisponível para chaves novas), a função tenta
+// o próximo da lista.
 //
 // Respostas:
 //   200 { campos: { nome, concentracao, fabricante, lote, cas, validade } }  (campo ilegível = null)
@@ -28,7 +35,10 @@ const CABECALHOS_CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const MODELO_PADRAO = 'gemini-2.5-flash';
+// O Google retira modelos com o tempo, e os mais antigos deixam de valer para chaves novas
+// (o gemini-2.5-flash, por exemplo, responde 404 para projetos que nunca o usaram).
+// `gemini-flash-latest` aponta sempre para o Flash mais recente.
+const MODELOS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
 const TEMPO_LIMITE_GEMINI_MS = 50_000;
 const TAMANHO_MAXIMO_BASE64 = 2_000_000; // ~1,5 MB de imagem; o app envia ≤ 500 KB (RNF08)
 const TIPOS_DE_IMAGEM = ['image/jpeg', 'image/png', 'image/webp'];
@@ -102,33 +112,57 @@ function extrairJson(texto: string): unknown {
   }
 }
 
+function modelosParaTentar(): string[] {
+  const escolhido = Deno.env.get('GEMINI_MODEL')?.trim();
+  return escolhido ? [escolhido, ...MODELOS.filter((m) => m !== escolhido)] : MODELOS;
+}
+
+async function chamarModelo(
+  modelo: string,
+  imagemBase64: string,
+  mimeType: string
+): Promise<{ texto: string } | { falha: string; status: number }> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`;
+  const resposta = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY') ?? '' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: INSTRUCOES }, { inlineData: { mimeType, data: imagemBase64 } }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+    }),
+    signal: AbortSignal.timeout(TEMPO_LIMITE_GEMINI_MS),
+  });
+  if (!resposta.ok) {
+    console.error('Gemini respondeu', resposta.status, modelo, (await resposta.text()).slice(0, 500));
+    return { falha: resposta.status === 429 ? 'cota' : 'erro', status: resposta.status };
+  }
+  const dados = await resposta.json();
+  const partes = dados?.candidates?.[0]?.content?.parts ?? [];
+  return { texto: partes.map((p: { text?: string }) => p.text ?? '').join('') };
+}
+
+// Tenta os modelos em ordem; só passa para o próximo quando o Google diz que o modelo não
+// existe (404). Qualquer outra falha (cota, erro, sem resposta) encerra a tentativa.
 async function chamarGemini(
   imagemBase64: string,
   mimeType: string
-): Promise<{ texto: string } | { falha: string; detalhe: string }> {
-  const modelo = Deno.env.get('GEMINI_MODEL') || MODELO_PADRAO;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`;
-  try {
-    const resposta = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY') ?? '' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: INSTRUCOES }, { inlineData: { mimeType, data: imagemBase64 } }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0 },
-      }),
-      signal: AbortSignal.timeout(TEMPO_LIMITE_GEMINI_MS),
-    });
-    if (!resposta.ok) {
-      console.error('Gemini respondeu', resposta.status, modelo, (await resposta.text()).slice(0, 500));
-      return { falha: resposta.status === 429 ? 'cota' : 'erro', detalhe: `Gemini ${resposta.status} (${modelo})` };
+): Promise<{ texto: string; modelo: string } | { falha: string; detalhe: string }> {
+  const naoEncontrados: string[] = [];
+  for (const modelo of modelosParaTentar()) {
+    try {
+      const resultado = await chamarModelo(modelo, imagemBase64, mimeType);
+      if ('texto' in resultado) return { ...resultado, modelo };
+      if (resultado.status === 404) {
+        naoEncontrados.push(modelo);
+        continue;
+      }
+      return { falha: resultado.falha, detalhe: `Gemini ${resultado.status} (${modelo})` };
+    } catch (erro) {
+      console.error('Falha ao chamar o Gemini:', modelo, erro);
+      return { falha: 'erro', detalhe: `Gemini sem resposta (${modelo})` };
     }
-    const dados = await resposta.json();
-    const partes = dados?.candidates?.[0]?.content?.parts ?? [];
-    return { texto: partes.map((p: { text?: string }) => p.text ?? '').join('') };
-  } catch (erro) {
-    console.error('Falha ao chamar o Gemini:', erro);
-    return { falha: 'erro', detalhe: 'Gemini sem resposta' };
   }
+  return { falha: 'erro', detalhe: `Gemini 404: nenhum modelo disponível (${naoEncontrados.join(', ')})` };
 }
 
 Deno.serve(async (req) => {
@@ -153,15 +187,21 @@ Deno.serve(async (req) => {
   }
 
   // Cliente com o token do próprio usuário: as regras do banco valem para ele.
+  const autorizacao = req.headers.get('Authorization') ?? '';
+  if (!/^Bearer\s+\S+/i.test(autorizacao)) {
+    return responder(401, { erro: 'Sessão expirada. Entre novamente.', detalhe: 'sem token' });
+  }
   const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', chavePublicavel(req), {
-    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    global: { headers: { Authorization: autorizacao } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { error: recusa } = await supabase.rpc('registrar_extracao_ia');
   if (recusa) {
     if (recusa.hint === 'limite') return responder(429, { erro: recusa.message });
     if (recusa.message?.includes('permissão')) return responder(403, { erro: recusa.message });
-    return responder(401, { erro: recusa.message || 'Sessão expirada. Entre novamente.' });
+    console.error('Banco recusou a leitura:', recusa.code, recusa.message);
+    const mensagem = recusa.code === 'P0001' ? recusa.message : 'Sessão expirada. Entre novamente.';
+    return responder(401, { erro: mensagem, detalhe: recusa.code || 'token recusado' });
   }
 
   const resultado = await chamarGemini(imagemBase64, mimeType);
@@ -177,5 +217,5 @@ Deno.serve(async (req) => {
     console.error('Resposta fora do formato:', resultado.texto.slice(0, 500));
     return responder(422, { erro: 'A leitura do rótulo não deu certo.', detalhe: 'resposta fora do formato' });
   }
-  return responder(200, { campos });
+  return responder(200, { campos, modelo: resultado.modelo });
 });

@@ -11,6 +11,7 @@ const CAMPOS = ['nome', 'concentracao', 'fabricante', 'lote', 'cas', 'validade']
 const MENSAGENS = {
   401: 'Sua sessão expirou. Entre novamente para usar a leitura do rótulo.',
   403: 'Seu perfil não pode usar a leitura do rótulo.',
+  404: 'A leitura do rótulo não foi encontrada no servidor. Confira se a função extrair-rotulo foi publicada no Supabase.',
   422: 'A leitura do rótulo não deu certo.',
 };
 const MENSAGEM_PADRAO = 'Não foi possível ler o rótulo agora.';

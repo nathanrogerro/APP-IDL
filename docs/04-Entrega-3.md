@@ -216,7 +216,7 @@ Feitos no celular, com o Expo Go, e não só no navegador (foi o celular que enc
 | Um pacote com módulo nativo não carrega no Expo Go 58 (como o `expo-sqlite`) | Média | Testar cada um no primeiro uso. Compressão: reduzir a qualidade na própria câmera (`quality` do `expo-camera`). Notificação e CSV: cortar (seção 11) |
 | E-mail de recuperação não chega (SMTP mal configurado ou caindo no spam) | Média | Testar no domingo; mostrar o e-mail do Brevo na apresentação; avisar na tela para olhar o spam |
 | Projeto do Supabase pausado na hora da apresentação | Baixa | Abrir o painel no dia; o uso durante os testes já evita a pausa |
-| Cota gratuita do Gemini esgotada ou modelo indisponível | Baixa | Limite de 30 por usuário por dia; o cadastro manual continua; trocar o modelo pelo Secret `GEMINI_MODEL` no Supabase |
+| Cota gratuita do Gemini esgotada ou modelo indisponível | Baixa | Limite de 30 por usuário por dia; o cadastro manual continua; a função tenta outros modelos quando o Google responde 404, e o Secret `GEMINI_MODEL` força um modelo |
 | Rede da sala não conecta o celular ao computador | Média | `npx expo start --tunnel ngrok` ou roteador do celular (já documentado) |
 | Prazo: implementação maior que o tempo | Alta | Seguir a ordem da seção 8, que garante primeiro as exigências obrigatórias; cortar o que está na seção 11 |
 
