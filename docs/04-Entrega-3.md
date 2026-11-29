@@ -33,7 +33,7 @@ Este documento organiza a Entrega 3: o que o enunciado pede, como o LabSto atend
 | Regras de acesso aos dados | Row Level Security em todas as tabelas + funções que conferem o perfil | [`supabase/02-regras-de-acesso.sql`](../supabase/02-regras-de-acesso.sql), [`03-funcoes.sql`](../supabase/03-funcoes.sql) | **Pronto**, 22 casos testados |
 | Modelagem do banco (BD relacional) | Diagrama, tabelas, restrições, gatilhos e exemplo de dados | [Modelagem do banco de dados](05-Modelagem-do-banco-de-dados.md) | **Pronto** |
 | IA integrada ao fluxo, utilizável quando a API falha ou responde fora do formato | Foto do rótulo → Gemini → formulário com sugestões; qualquer falha leva ao cadastro manual | [`supabase/functions/extrair-rotulo`](../supabase/functions/extrair-rotulo/index.ts), `services/iaService.js`, `app/(app)/item/foto.js` e `form.js` | Câmera pronta; função escrita e testada; falta a chamada no app |
-| API externa com carregamento e erro (restrição mínima) | PubChem no detalhe do reagente | `services/pubchemService.js`, `app/(app)/item/[id].js` | Falta |
+| API externa com carregamento e erro (restrição mínima) | PubChem no detalhe do reagente | `services/pubchemService.js`, `components/DadosDoReagente.js`, `app/(app)/item/[id].js` | **Pronto** (29/11), 9 casos testados |
 | Recurso nativo com permissão negada (restrição mínima) | Câmera; notificação local diária, se der tempo | `app/(app)/item/foto.js` | **Pronto** (câmera) |
 | Nenhuma chave de API no repositório (restrição mínima) | Chave do Gemini só nos Secrets das Edge Functions do Supabase; `.env` no `.gitignore` | [ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md) | Mantido |
 | Tutorial de uso | Passo a passo com capturas de tela, por perfil | `docs/06-Tutorial-de-uso.md` | Falta |
@@ -81,7 +81,7 @@ As quatro camadas da [ADR-004](03-ADRs/ADR%20004%20—%20Arquitetura%20em%20cama
 | Serviços | `services/authService.js` | `signInWithPassword`, `signUp` (com o nome nos metadados), `signOut`, recuperação com código (`resetPasswordForEmail`, `verifyOtp`, `updateUser`); conferência de conta desativada; mensagens em português para os erros do Supabase |
 | | `services/erros.js` | Converte o erro do banco em `ErroDeValidacao`, usando a dica `campo:<nome>` para destacar o campo |
 | | `services/iaService.js` (novo) | Comprime a foto, chama o servidor com o token, aplica tempo limite de 60 s e valida a resposta |
-| | `services/pubchemService.js` (novo) | Consulta por CAS ou nome, com cache de 30 dias ([ADR-007](03-ADRs/ADR%20007%20—%20API%20externa.md)) |
+| | `services/pubchemService.js` (novo) | **Pronto**: consulta por CAS ou nome, com cache de 30 dias ([ADR-007](03-ADRs/ADR%20007%20—%20API%20externa.md)) |
 | | `services/notificacoesService.js`, `exportacaoService.js` (novos) | RF20 e RF25, se houver tempo (seção 11) |
 | Sessão | `context/AuthContext.js` | Escuta `onAuthStateChange`; ao entrar, sincroniza; ao sair, limpa o cache do aparelho |
 | Telas | `app/(auth)/login.js` | Remove os botões "Contas de exemplo" |

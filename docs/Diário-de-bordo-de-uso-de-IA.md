@@ -4,7 +4,7 @@
 |---|---|
 | Entrega 1 — Tema, PRD, ADRs e protótipo | [01 a 05](#registro-01--definição-do-problema-e-público-alvo) |
 | Entrega 2 — Revisão dos documentos e implementação das telas | [06 a 15](#entrega-2) |
-| Entrega 3 — Banco relacional e aplicativo final | [16 a 19](#entrega-3) |
+| Entrega 3 — Banco relacional e aplicativo final | [16 a 20](#entrega-3) |
 
 ---
 
@@ -694,3 +694,34 @@ A afirmação do Registro 18 e da ADR-006 de que o Supabase confere o login ante
 ### Por quê
 
 O teste no celular mostrou problemas que os testes simulados não pegavam: o enquadramento real da câmera, a configuração do painel e o comportamento do modelo real. Os registros da função no Supabase foram o que permitiu achar a causa de cada falha. A troca automática de modelo evita que a leitura pare quando o Google retirar o modelo usado, e, quando a leitura falha, o cadastro manual continua funcionando, como pede o enunciado.
+
+---
+
+## Registro 20 — Dados do reagente pela PubChem
+
+### O que foi pedido à IA
+
+Com a leitura do rótulo funcionando no celular, a equipe pediu que a IA seguisse para as próximas etapas da Entrega 3. A primeira era a API externa: a consulta à PubChem no detalhe do reagente, decidida na ADR-007.
+
+### O que veio da IA
+
+A IA implementou a seção "Dados do reagente" seguindo as camadas da ADR-004:
+
+- `data/pubchemRepository.js`: as duas chamadas à PubChem (propriedades pelo CAS ou pelo nome e classificação de perigo GHS), com tempo limite de 10 s, e o cache no arquivo local;
+- `services/pubchemService.js`: as regras da ADR-007 (só para reagentes, CAS antes do nome, cache de 30 dias, mensagens de "não encontrado" e de falha) e a tradução dos pictogramas e da palavra de advertência;
+- `hooks/useDadosDoReagente.js` e `components/DadosDoReagente.js`: os estados só da seção (carregando, sucesso, não encontrado, falha com "Tentar novamente") e o botão "Atualizar".
+
+Também propôs mostrar o cache vencido quando não houver internet, com o aviso da data, em vez de só a mensagem de erro. Como o ambiente da IA não acessa a PubChem, os testes (9 casos) simularam as respostas no formato da API: sucesso, cache, cache vencido sem internet, não encontrado, composto sem classificação GHS, servidor fora do ar, tempo esgotado e cancelamento.
+
+### O que foi aceito
+
+A implementação e o uso do cache vencido sem internet, registrado na ADR-007.
+
+### O que foi recusado ou alterado
+
+A ADR-007 dizia que a chamada ficaria em `services/pubchemService.js`. A chamada HTTP foi para `data/pubchemRepository.js`, como as do Supabase e da IA, e o serviço ficou com as regras, mantendo a mesma divisão das outras integrações.
+
+### Por quê
+
+O enunciado exige ao menos uma API externa com carregamento e tratamento de erro. A PubChem mostra a quem vai manusear o reagente se ele é inflamável, corrosivo ou tóxico, e a falha dela não atrapalha o resto do detalhe do item (RNF32).
+

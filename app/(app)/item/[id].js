@@ -11,6 +11,8 @@ import { LinhaMovimentacao } from '../../../components/LinhaMovimentacao';
 import { CartaoEmprestimo } from '../../../components/CartaoEmprestimo';
 import { Botao } from '../../../components/Botao';
 import { Aviso } from '../../../components/Aviso';
+import { DadosDoReagente } from '../../../components/DadosDoReagente';
+import { useDadosDoReagente } from '../../../hooks/useDadosDoReagente';
 import { Cartao, LinhaInfo, Secao } from '../../../components/Estrutura';
 import { TIPOS_ITEM } from '../../../constants/rotulos';
 import { cores, espaco, fonte, raio } from '../../../constants/tema';
@@ -20,13 +22,15 @@ import { confirmar } from '../../../utils/confirmar';
 import { mostrarToast } from '../../../utils/toast';
 
 // Detalhe do item. Recebe o parâmetro de rota `id` (ADR-005) e mostra dados, situação,
-// empréstimos abertos e o histórico de movimentação (RF23, US09).
+// dados do reagente na PubChem (RF26, US10), empréstimos abertos e o histórico de
+// movimentação (RF23, US09).
 export default function DetalheDoItem() {
   const { id } = useLocalSearchParams();
   const { pode } = useAuth();
   const item = useItem(id);
   const historico = useHistoricoDoItem(id);
   const emprestimos = useEmprestimosDoItem(id);
+  const reagente = useDadosDoReagente(item.dados);
   const { excluir } = useAcoesDoItem();
   const { devolver } = useAcoesDeEmprestimo();
   const [devolvendoId, setDevolvendoId] = useState(null);
@@ -171,6 +175,18 @@ export default function DetalheDoItem() {
             <LinhaInfo rotulo="Cadastrado" valor={formatarDataHora(dados.criadoEm)} ultima />
           </Cartao>
         </Secao>
+
+        {/* Só para reagentes. A consulta é independente do resto da tela: carregando e erro ficam na seção (ADR-007). */}
+        {reagente.ativo ? (
+          <Secao titulo="Dados do reagente">
+            <DadosDoReagente
+              carregando={reagente.carregando}
+              resultado={reagente.resultado}
+              onTentarNovamente={reagente.tentarNovamente}
+              onAtualizar={reagente.atualizar}
+            />
+          </Secao>
+        ) : null}
 
         {/* A seção só aparece se houver empréstimo aberto, mas carregamento e erro também são mostrados (RNF29). */}
         {emprestimos.carregando || emprestimos.erro || (emprestimos.dados && emprestimos.dados.length) ? (
