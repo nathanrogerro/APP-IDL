@@ -663,7 +663,7 @@ A chave continua fora do app e do repositório, a demonstração não depende de
 
 ### O que foi pedido à IA
 
-No teste no celular, todo o app funcionou, menos a leitura do rótulo. A equipe relatou que a foto saía inteira, além da moldura mostrada na tela, que a IA não conseguia ler o rótulo e que parecia nem ter sido usada. Depois da primeira correção, a leitura passou a mostrar "erro 404", e a equipe enviou a tela de configuração da função no Supabase.
+No teste no celular, todo o app funcionou, menos a leitura do rótulo. A equipe relatou que a foto saía inteira, além da moldura mostrada na tela, que a IA não conseguia ler o rótulo e que parecia nem ter sido usada. Depois da primeira correção, a leitura passou a mostrar "erro 404", e a equipe enviou as telas da função no Supabase e, depois, os registros (logs) da função.
 
 ### O que veio da IA
 
@@ -677,11 +677,15 @@ Com o "erro 404", a IA pesquisou e apontou duas causas possíveis:
 - a opção "Verify JWT with legacy secret", ligada no painel, só aceita tokens assinados com o segredo antigo do Supabase, e o próprio painel recomenda desligá-la quando a função confere o usuário no código, como a `extrair-rotulo` já fazia pelo banco;
 - o modelo `gemini-2.5-flash`, usado como padrão, só continua disponível para quem já o usava antes, e o Google responde 404 para chaves novas.
 
-A IA alterou a função para recusar logo no início pedidos sem token e para tentar outros modelos (`gemini-flash-latest` e os seguintes da lista) quando o Google responde 404. Também fez o app mostrar uma mensagem própria quando a função não é encontrada no servidor, e acrescentou 4 casos ao teste da função e 1 ao teste do app. O README ganhou um passo para desligar a verificação de JWT do painel e um guia para entender cada código de erro, e a ADR-006 registrou o ajuste.
+A IA alterou a função para recusar logo no início pedidos sem token e para tentar outros modelos (`gemini-flash-latest` e os seguintes da lista) quando o Google responde 404. Também fez o app mostrar uma mensagem própria quando a função não é encontrada no servidor.
+
+A tela da função mostrou a causa real do 404: ela tinha sido criada com o nome automático (`bright-responder`) e renomeada depois, e renomear não muda o endereço. A IA orientou criar a função de novo já com o nome `extrair-rotulo`. Com isso, a função passou a ser chamada, mas os registros mostraram que o Gemini não respondia em 50 s. A IA encontrou no guia do Gemini 3 o aviso de que temperatura abaixo de 1,0 (a função usava 0) pode fazer o modelo entrar em repetição. A função passou a usar a temperatura padrão, raciocínio baixo, um esquema JSON para a resposta e um prazo por tentativa, trocando de modelo quando um deles demora, fica sem cota ou está sobrecarregado.
+
+Ao todo, foram 7 casos novos no teste da função (13 no total) e 1 no teste do app. O README ganhou um passo para desligar a verificação de JWT do painel e um guia para entender cada código de erro, e a ADR-006 registrou o ajuste.
 
 ### O que foi aceito
 
-O recorte na moldura, o diagnóstico com código de erro, a verificação de JWT do painel desligada e a troca automática de modelo.
+O recorte na moldura, o diagnóstico com código de erro, a função criada de novo com o nome certo, a verificação de JWT do painel desligada, a nova configuração do Gemini e a troca automática de modelo.
 
 ### O que foi recusado ou alterado
 
@@ -689,4 +693,4 @@ A afirmação do Registro 18 e da ADR-006 de que o Supabase confere o login ante
 
 ### Por quê
 
-O teste no celular mostrou problemas que os testes simulados não pegavam: o enquadramento real da câmera e a configuração do painel. A troca automática de modelo evita que a leitura pare quando o Google retirar o modelo usado, e, quando a leitura falha, o cadastro manual continua funcionando, como pede o enunciado.
+O teste no celular mostrou problemas que os testes simulados não pegavam: o enquadramento real da câmera, a configuração do painel e o comportamento do modelo real. Os registros da função no Supabase foram o que permitiu achar a causa de cada falha. A troca automática de modelo evita que a leitura pare quando o Google retirar o modelo usado, e, quando a leitura falha, o cadastro manual continua funcionando, como pede o enunciado.

@@ -40,7 +40,7 @@ Edge Function `extrair-rotulo` (supabase/functions/extrair-rotulo/index.ts)
   │     token inválido ou conta desativada → 401 · Estudante → 403 · mais de 30 no dia → 429
   │  5. chama o Gemini com a chave (Secret GEMINI_API_KEY),
   │     pedindo resposta em JSON                ── Gemini fora do ar ou sem cota → 502
-  │     modelo retirado (404 do Google) → tenta o próximo da lista
+  │     modelo retirado, sem cota, sobrecarregado ou lento → tenta o próximo da lista (50 s no total)
   │  6. valida a resposta                        ── fora do formato → 422
   ▼
 App
@@ -97,10 +97,11 @@ Com o back-end no Supabase ([ADR-009](ADR%20009%20—%20Banco%20de%20dados%20rel
 
 ### Ajuste de 29/11, depois do teste no celular
 
-No primeiro teste, a leitura falhou com **código 404**. A pesquisa encontrou dois pontos:
+No primeiro teste, a leitura falhou com **código 404**; depois, com tempo esgotado. A pesquisa encontrou três pontos:
 
 1. **Verificação de JWT do painel.** A opção "Verify JWT with legacy secret" só aceita tokens assinados com o segredo antigo do Supabase; o próprio painel recomenda desligá-la e conferir o usuário no código da função. A função já fazia isso pelo banco, então a opção fica **desligada** (README, passo 4), e a função passou a recusar, logo no início, pedidos sem token.
 2. **Modelo do Gemini.** O `gemini-2.5-flash`, que era o padrão, só continua disponível para quem já o usava antes; para chaves novas, o Google responde 404 e recomenda os modelos da família 3 ([lista de modelos retirados](https://ai.google.dev/gemini-api/docs/deprecations)). A função agora tenta `gemini-flash-latest` (que aponta sempre para o Flash mais recente) e, a cada 404, o próximo modelo da lista. O Secret `GEMINI_MODEL` continua podendo forçar um modelo.
+3. **Tempo esgotado.** Com o nome certo, a função chegou ao Gemini, mas o `gemini-flash-latest` não respondeu em 50 s. A função pedia temperatura 0, e o guia do Gemini 3 avisa que temperatura abaixo de 1,0 pode fazer o modelo entrar em repetição ([guia do Gemini 3](https://ai.google.dev/gemini-api/docs/generate-content/gemini-3)). A função passou a usar a temperatura padrão, raciocínio no nível "low", um esquema JSON para a resposta e um prazo de 30 s por tentativa (50 s no total). Se um modelo demorar, ficar sem cota ou estiver sobrecarregado, a função tenta o próximo da lista (os Flash-Lite, mais rápidos).
 
 ## Consequências
 

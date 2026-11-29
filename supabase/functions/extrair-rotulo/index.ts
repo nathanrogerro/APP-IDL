@@ -18,8 +18,8 @@
 //   3. A resposta do Gemini é validada; fora do formato → 422, e o app segue para o cadastro manual.
 //
 // Modelo do Gemini: o Secret GEMINI_MODEL, se existir; senão, a lista MODELOS abaixo, em ordem.
-// Se o Google responder 404 (modelo retirado ou indisponível para chaves novas), a função tenta
-// o próximo da lista.
+// Se um modelo não existir (404), estiver sem cota (429), sobrecarregado (5xx) ou demorar
+// demais, a função tenta o próximo da lista, dentro de 50 s no total.
 //
 // Respostas:
 //   200 { campos: { nome, concentracao, fabricante, lote, cas, validade } }  (campo ilegível = null)
@@ -37,9 +37,14 @@ const CABECALHOS_CORS = {
 
 // O Google retira modelos com o tempo, e os mais antigos deixam de valer para chaves novas
 // (o gemini-2.5-flash, por exemplo, responde 404 para projetos que nunca o usaram).
-// `gemini-flash-latest` aponta sempre para o Flash mais recente.
-const MODELOS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
-const TEMPO_LIMITE_GEMINI_MS = 50_000;
+// `gemini-flash-latest` aponta sempre para o Flash mais recente; os Flash-Lite, mais rápidos,
+// ficam de reserva.
+const MODELOS = ['gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
+// O app espera até 60 s (RNF02). A função usa no máximo 50 s com o Gemini, somando as
+// tentativas, e cada tentativa tem no máximo 30 s.
+const PRAZO_TOTAL_GEMINI_MS = 50_000;
+const PRAZO_POR_TENTATIVA_MS = 30_000;
+const PRAZO_MINIMO_MS = 5_000;
 const TAMANHO_MAXIMO_BASE64 = 2_000_000; // ~1,5 MB de imagem; o app envia ≤ 500 KB (RNF08)
 const TIPOS_DE_IMAGEM = ['image/jpeg', 'image/png', 'image/webp'];
 const CAMPOS = ['nome', 'concentracao', 'fabricante', 'lote', 'cas', 'validade'] as const;
@@ -117,52 +122,93 @@ function modelosParaTentar(): string[] {
   return escolhido ? [escolhido, ...MODELOS.filter((m) => m !== escolhido)] : MODELOS;
 }
 
+// Formato da resposta imposto ao Gemini (além do pedido no texto das instruções).
+const ESQUEMA = {
+  type: 'OBJECT',
+  properties: Object.fromEntries(CAMPOS.map((campo) => [campo, { type: 'STRING', nullable: true }])),
+  required: [...CAMPOS],
+};
+
+// Configuração da geração:
+// - temperatura no padrão (1,0): nos modelos Gemini 3, o Google avisa que temperatura abaixo de
+//   1,0 pode fazer o modelo entrar em repetição e não terminar (foi o que causou tempo esgotado);
+// - raciocínio no nível "low": ler um rótulo não exige raciocínio longo, e a resposta sai rápido;
+// - JSON com o esquema acima.
+// Se o modelo recusar algum desses campos (400), a função tenta de novo só com o JSON.
+function configuracao(completa: boolean) {
+  return completa
+    ? { responseMimeType: 'application/json', responseSchema: ESQUEMA, thinkingConfig: { thinkingLevel: 'low' } }
+    : { responseMimeType: 'application/json' };
+}
+
+type Tentativa = { texto: string } | { status: number; motivo: string };
+
 async function chamarModelo(
   modelo: string,
   imagemBase64: string,
-  mimeType: string
-): Promise<{ texto: string } | { falha: string; status: number }> {
+  mimeType: string,
+  prazoMs: number,
+  completa = true
+): Promise<Tentativa> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`;
-  const resposta = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY') ?? '' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: INSTRUCOES }, { inlineData: { mimeType, data: imagemBase64 } }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0 },
-    }),
-    signal: AbortSignal.timeout(TEMPO_LIMITE_GEMINI_MS),
-  });
+  let resposta: Response;
+  try {
+    resposta = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY') ?? '' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: INSTRUCOES }, { inlineData: { mimeType, data: imagemBase64 } }] }],
+        generationConfig: configuracao(completa),
+      }),
+      signal: AbortSignal.timeout(prazoMs),
+    });
+  } catch (erro) {
+    const tempo = erro instanceof DOMException && erro.name === 'TimeoutError';
+    console.error('Falha ao chamar o Gemini:', modelo, erro);
+    return { status: 0, motivo: tempo ? `tempo esgotado em ${Math.round(prazoMs / 1000)} s` : 'sem resposta' };
+  }
   if (!resposta.ok) {
     console.error('Gemini respondeu', resposta.status, modelo, (await resposta.text()).slice(0, 500));
-    return { falha: resposta.status === 429 ? 'cota' : 'erro', status: resposta.status };
+    if (resposta.status === 400 && completa) {
+      return chamarModelo(modelo, imagemBase64, mimeType, prazoMs, false);
+    }
+    return { status: resposta.status, motivo: String(resposta.status) };
   }
   const dados = await resposta.json();
   const partes = dados?.candidates?.[0]?.content?.parts ?? [];
-  return { texto: partes.map((p: { text?: string }) => p.text ?? '').join('') };
+  // Partes marcadas como `thought` são o raciocínio do modelo, não a resposta.
+  return {
+    texto: partes
+      .filter((p: { thought?: boolean }) => !p.thought)
+      .map((p: { text?: string }) => p.text ?? '')
+      .join(''),
+  };
 }
 
-// Tenta os modelos em ordem; só passa para o próximo quando o Google diz que o modelo não
-// existe (404). Qualquer outra falha (cota, erro, sem resposta) encerra a tentativa.
+// Erros em que vale tentar o próximo modelo: modelo inexistente (404), cota daquele modelo (429),
+// Google sobrecarregado (5xx) e tempo esgotado (0). Chave inválida (400/401/403) encerra.
+function tentarOutroModelo(status: number): boolean {
+  return status === 0 || status === 404 || status === 429 || status >= 500;
+}
+
+// Tenta os modelos em ordem, dentro do prazo total.
 async function chamarGemini(
   imagemBase64: string,
   mimeType: string
 ): Promise<{ texto: string; modelo: string } | { falha: string; detalhe: string }> {
-  const naoEncontrados: string[] = [];
+  const inicio = Date.now();
+  const falhas: string[] = [];
+  let soCota = true;
   for (const modelo of modelosParaTentar()) {
-    try {
-      const resultado = await chamarModelo(modelo, imagemBase64, mimeType);
-      if ('texto' in resultado) return { ...resultado, modelo };
-      if (resultado.status === 404) {
-        naoEncontrados.push(modelo);
-        continue;
-      }
-      return { falha: resultado.falha, detalhe: `Gemini ${resultado.status} (${modelo})` };
-    } catch (erro) {
-      console.error('Falha ao chamar o Gemini:', modelo, erro);
-      return { falha: 'erro', detalhe: `Gemini sem resposta (${modelo})` };
-    }
+    const restante = PRAZO_TOTAL_GEMINI_MS - (Date.now() - inicio);
+    if (restante < PRAZO_MINIMO_MS) break;
+    const resultado = await chamarModelo(modelo, imagemBase64, mimeType, Math.min(PRAZO_POR_TENTATIVA_MS, restante));
+    if ('texto' in resultado) return { ...resultado, modelo };
+    falhas.push(`${modelo}: ${resultado.motivo}`);
+    if (resultado.status !== 429) soCota = false;
+    if (!tentarOutroModelo(resultado.status)) break;
   }
-  return { falha: 'erro', detalhe: `Gemini 404: nenhum modelo disponível (${naoEncontrados.join(', ')})` };
+  return { falha: soCota && falhas.length ? 'cota' : 'erro', detalhe: `Gemini — ${falhas.join('; ') || 'sem tempo'}` };
 }
 
 Deno.serve(async (req) => {
