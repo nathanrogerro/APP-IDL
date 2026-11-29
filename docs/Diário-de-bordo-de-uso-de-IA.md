@@ -4,7 +4,7 @@
 |---|---|
 | Entrega 1 — Tema, PRD, ADRs e protótipo | [01 a 05](#registro-01--definição-do-problema-e-público-alvo) |
 | Entrega 2 — Revisão dos documentos e implementação das telas | [06 a 15](#entrega-2) |
-| Entrega 3 — Banco relacional e aplicativo final | [16 a 20](#entrega-3) |
+| Entrega 3 — Banco relacional e aplicativo final | [16 a 21](#entrega-3) |
 
 ---
 
@@ -724,4 +724,36 @@ A ADR-007 dizia que a chamada ficaria em `services/pubchemService.js`. A chamada
 ### Por quê
 
 O enunciado exige ao menos uma API externa com carregamento e tratamento de erro. A PubChem mostra a quem vai manusear o reagente se ele é inflamável, corrosivo ou tóxico, e a falha dela não atrapalha o resto do detalhe do item (RNF32).
+
+---
+
+## Registro 21 — Recuperação de senha por código
+
+### O que foi pedido à IA
+
+Seguindo as etapas da Entrega 3, a próxima era a recuperação de senha (RF03), que até então só validava o e-mail.
+
+### O que veio da IA
+
+A IA fez a tela "Recuperar senha" em dois passos: o usuário informa o e-mail e recebe um código; depois digita o código e a nova senha. Os detalhes propostos:
+
+- a tela avisa que, se houver conta com aquele e-mail, o código foi enviado, porque o Supabase responde do mesmo jeito para e-mails com e sem conta (assim o app não revela quem é cadastrado);
+- o botão "Reenviar código" espera 60 s, o intervalo mínimo do Supabase entre e-mails para a mesma conta;
+- conferido o código e gravada a nova senha, o usuário já entra no app;
+- se a troca falhar depois de o código ser conferido (senha igual à anterior, por exemplo), a próxima tentativa não pede outro código, porque o código vale uma vez só;
+- as regras da senha, que estavam só no cadastro, viraram um componente usado nas duas telas.
+
+A IA também escreveu no README o passo a passo do SMTP do Brevo e o modelo do e-mail com o código, e testou o fluxo com o Supabase simulado (6 casos).
+
+### O que foi aceito
+
+A tela, o comportamento de entrar direto depois da troca e a configuração do Brevo.
+
+### O que foi recusado ou alterado
+
+Nada.
+
+### Por quê
+
+O enunciado pede autenticação funcionando, e a recuperação de senha está no PRD desde a Entrega 1. Por código, e não por link, porque no Expo Go o link do e-mail não teria um endereço fixo para abrir o app (ADR-005).
 

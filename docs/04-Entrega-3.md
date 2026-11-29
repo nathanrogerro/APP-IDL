@@ -85,7 +85,7 @@ As quatro camadas da [ADR-004](03-ADRs/ADR%20004%20—%20Arquitetura%20em%20cama
 | | `services/notificacoesService.js`, `exportacaoService.js` (novos) | RF20 e RF25, se houver tempo (seção 11) |
 | Sessão | `context/AuthContext.js` | Escuta `onAuthStateChange`; ao entrar, sincroniza; ao sair, limpa o cache do aparelho |
 | Telas | `app/(auth)/login.js` | Remove os botões "Contas de exemplo" |
-| | `app/(auth)/recuperar-senha.js` | Dois passos: e-mail → código de 6 dígitos + nova senha |
+| | `app/(auth)/recuperar-senha.js` | **Pronto** (29/11): dois passos, e-mail → código de 6 dígitos + nova senha; reenviar o código depois de 60 s; ao terminar, já entra no app |
 | | `app/(app)/item/foto.js`, `form.js` | Envia a foto à IA e abre o formulário com os campos **destacados como sugestão** (RF09) |
 | | `app/(app)/item/[id].js` | Seção "Dados do reagente" (PubChem) com carregamento e erro só na seção |
 | | `app/(app)/(tabs)/perfil.js` | Remove "Restaurar dados de exemplo"; mantém "Simular erro nas listagens" só em modo de desenvolvimento |

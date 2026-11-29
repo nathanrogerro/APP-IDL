@@ -112,10 +112,28 @@ export async function sair() {
   await encerrarSessao();
 }
 
-// Recuperação de senha (RF03): a tela de código entra junto com o SMTP do Brevo
-// (docs/04-Entrega-3.md). Até lá, só valida o e-mail.
-export async function solicitarRecuperacaoDeSenha(email) {
+// Recuperação de senha (RF03), em dois passos:
+//   1. enviarCodigoDeRecuperacao: o Supabase manda um código de 6 dígitos ao e-mail;
+//   2. redefinirSenha: confere o código, grava a nova senha e já entra no app.
+// Por código, e não por link, porque no Expo Go o endereço do app muda conforme a rede.
+export async function enviarCodigoDeRecuperacao(email) {
   if (!emailValido(email)) {
     throw erroDeValidacao('Informe um e-mail válido.', { email: 'Informe um e-mail válido.' });
   }
+  exigirConfiguracao();
+  await comMensagem(autenticacaoRepo.enviarCodigoDeRecuperacao(email.trim().toLowerCase()));
+}
+
+export async function redefinirSenha({ email, codigo, senha, confirmacao }) {
+  const campos = {};
+  const codigoLimpo = (codigo || '').replace(/\s/g, '');
+  if (!/^\d{6,8}$/.test(codigoLimpo)) campos.codigo = 'Informe o código de 6 dígitos do e-mail.';
+  if (!senhaValida(senha)) campos.senha = 'A senha precisa ter 8 caracteres, com pelo menos 1 letra e 1 número.';
+  else if (senha !== confirmacao) campos.confirmacao = 'As senhas não são iguais.';
+  lancarSeHouverErros(campos);
+  if (!emailValido(email)) throw erroDeValidacao('Informe um e-mail válido.');
+  exigirConfiguracao();
+
+  const sessao = await comMensagem(autenticacaoRepo.redefinirSenha(email.trim().toLowerCase(), codigoLimpo, senha));
+  return carregarPerfil(sessao);
 }

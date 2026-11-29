@@ -1,20 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useAcao } from '../../hooks/useAcao';
 import { Campo } from '../../components/Campo';
 import { Botao } from '../../components/Botao';
 import { Aviso } from '../../components/Aviso';
 import { Formulario } from '../../components/Estrutura';
-import { emailValido, regrasDaSenha } from '../../utils/validacao';
-import { cores, espaco } from '../../constants/tema';
-
-const REGRAS = [
-  { chave: 'tamanho', texto: 'Pelo menos 8 caracteres' },
-  { chave: 'letra', texto: 'Pelo menos 1 letra' },
-  { chave: 'numero', texto: 'Pelo menos 1 número' },
-];
+import { RegrasDaSenha } from '../../components/RegrasDaSenha';
+import { emailValido, senhaValida } from '../../utils/validacao';
 
 // RF02 / US02. O formulário não tem campo de perfil: toda conta nova é Estudante (ADR-008).
 export default function Cadastro() {
@@ -24,9 +16,7 @@ export default function Cadastro() {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
 
-  const regras = regrasDaSenha(senha);
-  const senhaOk = regras.tamanho && regras.letra && regras.numero;
-  const podeEnviar = nome.trim().length >= 3 && emailValido(email) && senhaOk;
+  const podeEnviar = nome.trim().length >= 3 && emailValido(email) && senhaValida(senha);
   const temErroDeCampo = Object.keys(acao.campos).length > 0;
 
   return (
@@ -77,18 +67,7 @@ export default function Cadastro() {
         autoComplete="new-password"
         textContentType="newPassword"
       >
-        <View style={estilos.regras} accessibilityLabel="Regras da senha">
-          {REGRAS.map((r) => (
-            <View key={r.chave} style={estilos.regra}>
-              <Ionicons
-                name={regras[r.chave] ? 'checkmark-circle' : 'ellipse-outline'}
-                size={16}
-                color={regras[r.chave] ? cores.sucesso : cores.textoSuave}
-              />
-              <Text style={[estilos.textoRegra, regras[r.chave] && { color: cores.sucesso }]}>{r.texto}</Text>
-            </View>
-          ))}
-        </View>
+        <RegrasDaSenha senha={senha} />
       </Campo>
       <Botao
         titulo="Criar conta"
@@ -101,8 +80,3 @@ export default function Cadastro() {
   );
 }
 
-const estilos = StyleSheet.create({
-  regras: { marginTop: espaco.sm, gap: 4 },
-  regra: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  textoRegra: { fontSize: 13, color: cores.textoSecundario },
-});

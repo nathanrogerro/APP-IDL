@@ -80,8 +80,19 @@ O banco é um **PostgreSQL no Supabase** ([ADR-009](docs/03-ADRs/ADR%20009%20—
 3. Em **Authentication → Sign In / Providers → Email**:
    - desative **Confirm email** (a conta funciona logo após o cadastro);
    - em **Email OTP Expiration**, use `3600` segundos (código de recuperação válido por 1 hora, RNF14).
-4. Em **Authentication → Emails → SMTP Settings**, configure um SMTP próprio (o projeto usa o plano gratuito do [Brevo](https://www.brevo.com)). Sem isso, o Supabase só envia e-mails para os membros da equipe do projeto, e no máximo 2 por hora.
-5. Em **Authentication → Emails → Templates → Reset Password**, troque o link pelo código: `Seu código para redefinir a senha do LabSto é {{ .Token }}`.
+4. **E-mail da recuperação de senha (SMTP).** Sem um SMTP próprio, o Supabase só envia e-mails para os membros da equipe do projeto, e no máximo 2 por hora. O projeto usa o plano gratuito do [Brevo](https://www.brevo.com) (até 300 e-mails por dia):
+   - no Brevo, em **Senders, Domains & Dedicated IPs → Senders**, cadastre e confirme o e-mail que vai aparecer como remetente;
+   - em **SMTP & API → SMTP**, gere uma **SMTP key** e anote o **Login** mostrado na página;
+   - no Supabase, em **Authentication → Emails → SMTP Settings**, ative **Enable custom SMTP** e preencha: remetente = o e-mail confirmado no Brevo, nome = `LabSto`, host = `smtp-relay.brevo.com`, porta = `587`, usuário = o Login do Brevo, senha = a SMTP key. A SMTP key fica só no painel do Supabase, nunca no repositório.
+5. Em **Authentication → Emails → Templates → Reset Password**, troque o link pelo código. Assunto: `Código para redefinir a senha do LabSto`. Corpo:
+
+   ```html
+   <h2>Redefinir a senha do LabSto</h2>
+   <p>Seu código é <strong style="font-size:22px">{{ .Token }}</strong></p>
+   <p>Digite o código no app, na tela "Recuperar senha". Ele vale por 1 hora.</p>
+   <p>Se você não pediu a troca de senha, ignore este e-mail.</p>
+   ```
+
 6. Copie o endereço do projeto e a chave publicável (**Project Settings → API**) para o `.env`.
 
 **Primeiro administrador:** toda conta nova é criada como Estudante ([ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md)). Para definir o primeiro Administrador, cadastre-se pelo app e execute no **SQL Editor** do Supabase, trocando o e-mail:

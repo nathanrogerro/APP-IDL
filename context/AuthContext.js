@@ -46,6 +46,13 @@ export function AuthProvider({ children }) {
     return u;
   }, []);
 
+  // Recuperação de senha: conferido o código e trocada a senha, o usuário já entra (RF03).
+  const redefinirSenha = useCallback(async (dados) => {
+    const u = await authService.redefinirSenha(dados);
+    setUsuario(u);
+    return u;
+  }, []);
+
   const sair = useCallback(async () => {
     await authService.sair();
     setUsuario(null);
@@ -61,8 +68,8 @@ export function AuthProvider({ children }) {
   const pode = useCallback((acao) => podeFazer(usuario, acao), [usuario]);
 
   const valor = useMemo(
-    () => ({ usuario, carregando, entrar, cadastrar, sair, recarregarUsuario, pode }),
-    [usuario, carregando, entrar, cadastrar, sair, recarregarUsuario, pode]
+    () => ({ usuario, carregando, entrar, cadastrar, redefinirSenha, sair, recarregarUsuario, pode }),
+    [usuario, carregando, entrar, cadastrar, redefinirSenha, sair, recarregarUsuario, pode]
   );
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;

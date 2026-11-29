@@ -46,15 +46,27 @@ export function aoMudarSessao(callback) {
 }
 
 // Recuperação de senha por código enviado ao e-mail (RF03, ADR-005).
+// O e-mail usa o modelo "Reset Password" do Supabase com {{ .Token }} (README). O Supabase
+// responde do mesmo jeito para e-mails com e sem conta, para não revelar quem é cadastrado.
 export async function enviarCodigoDeRecuperacao(email) {
   const { error } = await exigirSupabase().auth.resetPasswordForEmail(email);
   if (error) throw falhaDeAutenticacao(error);
 }
 
+// Confere o código e troca a senha. O código vale uma vez: conferido, ele abre uma sessão.
+// Se a troca falhar depois disso (ex.: senha igual à anterior), a sessão continua aberta e a
+// próxima tentativa troca a senha sem pedir o código de novo.
+// Devolve a sessão, já com a nova senha.
 export async function redefinirSenha(email, codigo, novaSenha) {
   const cliente = exigirSupabase();
-  const verificacao = await cliente.auth.verifyOtp({ email, token: codigo, type: 'recovery' });
-  if (verificacao.error) throw falhaDeAutenticacao(verificacao.error);
+  const { data: atual } = await cliente.auth.getSession();
+  let sessao = atual && atual.session;
+  if (!sessao || (sessao.user.email || '').toLowerCase() !== email) {
+    const verificacao = await cliente.auth.verifyOtp({ email, token: codigo, type: 'recovery' });
+    if (verificacao.error) throw falhaDeAutenticacao(verificacao.error);
+    sessao = verificacao.data.session;
+  }
   const troca = await cliente.auth.updateUser({ password: novaSenha });
   if (troca.error) throw falhaDeAutenticacao(troca.error);
+  return sessao;
 }
