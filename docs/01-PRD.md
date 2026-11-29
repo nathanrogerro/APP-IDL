@@ -142,14 +142,14 @@ Para reagentes, o app consulta a base pública **PubChem** e mostra fórmula, ma
 
 ## 7. Requisitos não-funcionais
 
-Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celulares reais, Expo Go e planos gratuitos do Supabase e do Render). Metas que exigiriam teste de carga ou infraestrutura paga foram ajustadas na revisão do PRD.
+Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celulares reais, Expo Go e planos gratuitos do Supabase e do Google AI Studio). Metas que exigiriam teste de carga ou infraestrutura paga foram ajustadas na revisão do PRD.
 
 ### Desempenho
 
 | ID | Requisito | Como verificar |
 |---|---|---|
 | RNF01 | A busca deve retornar resultados em **≤ 1 s** com **500 itens** no banco local. | Carga de 500 itens de teste + cronômetro no app |
-| RNF02 | A extração de dados do rótulo pela IA deve responder em **≤ 8 s** com o servidor ativo. Quando o servidor estiver "dormindo" (plano gratuito do Render), a primeira chamada pode levar até **60 s**; nesse caso o app mostra progresso e permite **cancelar e seguir no cadastro manual**. | 10 extrações cronometradas |
+| RNF02 | A extração de dados do rótulo pela IA deve responder em **≤ 8 s**. Se demorar, o app mostra progresso e permite **cancelar e seguir no cadastro manual**; depois de **60 s**, o app desiste sozinho e abre o cadastro manual. | 10 extrações cronometradas |
 | RNF03 | ~~Leitura de código de barras~~ — **removido** junto com o RF10. | — |
 | RNF04 | Telas devem carregar em **≤ 2 s** em conexão 4G ou Wi-Fi. | Teste manual nos aparelhos do grupo |
 | RNF05 | Uma alteração feita em um aparelho deve aparecer em outro aparelho em **≤ 1 min**, após a sincronização. | Dois celulares lado a lado na apresentação |
@@ -172,8 +172,8 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 | RNF12 | **100%** do tráfego via **HTTPS** (Supabase, servidor da IA e PubChem). |
 | RNF13 | **100%** das tabelas do banco com **Row Level Security** ativada e regras que aplicam a matriz de permissões ([regras de acesso](../supabase/02-regras-de-acesso.sql)); **0 regras** que liberem leitura ou gravação para visitantes sem login. |
 | RNF14 | Código de recuperação de senha expira em **1 h**. |
-| RNF15 | **0 chaves de API** versionadas no repositório e **0 chaves secretas embutidas no app**: a chave da LLM existe apenas nas variáveis de ambiente do servidor intermediário ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)). O endereço do projeto Supabase e a sua **chave publicável** vão no app por exigência do próprio Supabase e não são segredo: só identificam o projeto, e o acesso aos dados é controlado pelas regras de acesso do banco (RNF13). A **chave secreta** do Supabase nunca vai para o app nem para o servidor da IA. |
-| RNF31 | O servidor da IA só atende requisições com **token válido do Supabase Auth** de uma **conta ativa**, com limite de **30 extrações por usuário por dia**. |
+| RNF15 | **0 chaves de API** versionadas no repositório e **0 chaves secretas embutidas no app**: a chave da LLM existe apenas nos Secrets das Edge Functions do Supabase ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)). O endereço do projeto Supabase e a sua **chave publicável** vão no app por exigência do próprio Supabase e não são segredo: só identificam o projeto, e o acesso aos dados é controlado pelas regras de acesso do banco (RNF13). A **chave secreta** do Supabase nunca vai para o app e não é usada pela função da IA. |
+| RNF31 | A função da IA só atende requisições com **token válido do Supabase Auth** de um **Administrador ou Técnico** com **conta ativa**, com limite de **30 extrações por usuário por dia**, contado no banco. |
 
 ### Disponibilidade e dados
 
@@ -425,6 +425,14 @@ Revisão feita na troca do Firebase pelo PostgreSQL no Supabase ([ADR-009](03-AD
 | RNF19 | Cloud Storage → Supabase Storage | Troca de back-end; a foto continua sem ser armazenada |
 | RNF20 | Security Rules → gatilho do banco | A imutabilidade passa a valer até para o dono do banco |
 | US01 | "Firebase bloqueia" → "Supabase Auth limita as tentativas" | Troca de back-end |
+
+### Revisão de 29/11 — IA numa Edge Function do Supabase
+
+| Item | Mudança | Motivo |
+|---|---|---|
+| RNF02 | Saiu o caso do servidor "dormindo" do Render; ficam o progresso, o cancelamento e o tempo limite de 60 s | A função da IA passou para o Supabase, que não tem essa espera ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
+| RNF15 | A chave do Gemini fica nos Secrets das Edge Functions do Supabase | Mesmo motivo |
+| RNF31 | Só Administrador e Técnico usam a IA; o limite diário é contado no banco | A leitura do rótulo faz parte do cadastro de itens (matriz de permissões); o contador em memória do Render se perdia ao reiniciar |
 
 ### Revisão de 30/10 — implementação das telas
 

@@ -9,7 +9,8 @@ O SQL está na pasta [`supabase/`](../supabase/) e deve ser executado nesta orde
 | [`01-esquema.sql`](../supabase/01-esquema.sql) | Tabelas, restrições, índices e gatilhos |
 | [`02-regras-de-acesso.sql`](../supabase/02-regras-de-acesso.sql) | Regras de acesso (Row Level Security) e visões. É o equivalente ao arquivo de regras do Firestore |
 | [`03-funcoes.sql`](../supabase/03-funcoes.sql) | Funções chamadas pelo app para gravar (retirada, devolução, consumo, cadastro, edição e exclusão de itens) |
-| [`teste-regras.mjs`](../supabase/teste-regras.mjs) | 21 casos de teste executados num PostgreSQL real (veja [Como foi testado](#como-foi-testado)) |
+| [`04-ia.sql`](../supabase/04-ia.sql) | Limite diário da leitura de rótulos pela IA (RNF31, [ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
+| [`teste-regras.mjs`](../supabase/teste-regras.mjs) | 22 casos de teste executados num PostgreSQL real (veja [Como foi testado](#como-foi-testado)) |
 
 ---
 
@@ -175,6 +176,16 @@ Histórico de cada item. **Somente inclusão**: um gatilho recusa `UPDATE` e `DE
 | `observacao` | `text` | Ex.: "Aula prática · devolução prevista para 05/12/2026", "campos alterados: nome, quantidade (10 → 12)" |
 | `data_hora` | `timestamptz` | Horário do servidor |
 
+### `extracoes_ia`
+
+Uma linha por leitura de rótulo pedida à IA, usada só para o limite de 30 por usuário por dia (RNF31). O app não lê nem grava esta tabela: só a função `registrar_extracao_ia()`, chamada pela Edge Function `extrair-rotulo`.
+
+| Coluna | Tipo | Regras |
+|---|---|---|
+| `id` | `bigint` | Gerado pelo banco |
+| `usuario_id` | `uuid` | Chave estrangeira para `usuarios` |
+| `data_hora` | `timestamptz` | Horário do servidor; o dia é contado no horário de Brasília |
+
 ### Índices
 
 | Índice | Para quê |
@@ -229,6 +240,7 @@ Cada função roda numa única transação, confere o perfil de quem chama, vali
 | `registrar_consumo(item, quantidade, finalidade)` | Todos | Baixa o saldo de um reagente, sem empréstimo |
 | `registrar_devolucao(emprestimo)` | Todos | Encerra o empréstimo, devolve o saldo e devolve os dias de atraso |
 | `listar_usuarios()` | Admin | Lista as contas com o e-mail (que fica em `auth.users`) |
+| `registrar_extracao_ia()` | Admin, Técnico | Registra uma leitura de rótulo pela IA e recusa quem passou de 30 no dia (usada pela Edge Function) |
 
 A baixa de saldo usa `UPDATE ... WHERE quantidade >= :pedida`: se duas pessoas retirarem o último frasco ao mesmo tempo, o banco trava a linha, a primeira consegue e a segunda recebe "Saldo insuficiente".
 
@@ -269,7 +281,7 @@ Depois de cadastrar um local, um reagente e registrar uma retirada:
 
 ## Como foi testado
 
-O arquivo [`supabase/teste-regras.mjs`](../supabase/teste-regras.mjs) executa os três arquivos SQL num PostgreSQL real (PGlite, o PostgreSQL compilado para rodar dentro do Node), com um esboço do que o Supabase fornece (papéis `anon` e `authenticated`, tabela `auth.users` e função `auth.uid()`), e confere 21 casos, entre eles:
+O arquivo [`supabase/teste-regras.mjs`](../supabase/teste-regras.mjs) executa os três arquivos SQL num PostgreSQL real (PGlite, o PostgreSQL compilado para rodar dentro do Node), com um esboço do que o Supabase fornece (papéis `anon` e `authenticated`, tabela `auth.users` e função `auth.uid()`), e confere 22 casos, entre eles:
 
 - cadastro sempre como Estudante; Estudante não consegue se promover; primeiro Administrador definido pelo painel;
 - visitante sem login não lê nada; conta desativada não lê nem grava, mas vê o próprio registro;
@@ -277,7 +289,8 @@ O arquivo [`supabase/teste-regras.mjs`](../supabase/teste-regras.mjs) executa os
 - saldo insuficiente, data no passado, consumo só de reagente, devolução duas vezes;
 - exclusão de item com empréstimo aberto e de local com itens, ambas recusadas;
 - histórico recusa alteração até para o dono do banco;
-- edição registra os campos alterados; renomear atualiza os empréstimos ligados.
+- edição registra os campos alterados; renomear atualiza os empréstimos ligados;
+- leitura de rótulo pela IA: Estudante recusado e limite de 30 por dia.
 
 Para rodar, a partir da raiz do projeto:
 

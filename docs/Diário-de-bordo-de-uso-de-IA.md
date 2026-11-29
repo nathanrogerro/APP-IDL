@@ -4,7 +4,7 @@
 |---|---|
 | Entrega 1 — Tema, PRD, ADRs e protótipo | [01 a 05](#registro-01--definição-do-problema-e-público-alvo) |
 | Entrega 2 — Revisão dos documentos e implementação das telas | [06 a 15](#entrega-2) |
-| Entrega 3 — Banco relacional e aplicativo final | [16](#entrega-3) |
+| Entrega 3 — Banco relacional e aplicativo final | [16 a 18](#entrega-3) |
 
 ---
 
@@ -594,3 +594,65 @@ A recomendação da IA de manter o Firebase não foi seguida. A equipe preferiu 
 ### Por quê
 
 O modelo do LabSto é relacional por natureza, e o enunciado aceita essa escolha. Como a implementação do Firebase ainda não tinha começado, a troca não descartou código. Pela arquitetura em camadas da ADR-004, ela fica restrita à pasta `data/` e à sessão. A pesquisa antes de escrever evitou repetir o problema do SQLite: a sessão do Supabase foi planejada desde o início para não depender do `expo-sqlite`.
+
+---
+
+## Registro 17 — Login real e inventário ligado ao Supabase
+
+### O que foi pedido à IA
+
+Depois de criar o projeto no Supabase e executar o SQL, a equipe autorizou a IA a programar a Entrega 3, começando pelo login e pela ligação do inventário com o banco.
+
+### O que veio da IA
+
+- **Login com o Supabase Auth:** entrar, cadastrar, sair, sessão mantida ao fechar o app, conta desativada barrada e cópia do próprio perfil no aparelho para abrir sem internet. A sessão é guardada no arquivo do banco local por um adaptador próprio, porque o guia oficial do Supabase usa o `expo-sqlite`, que não funciona no Expo Go 58 para Android.
+- **Sincronização incremental** (ADR-003): o app baixa só o que mudou em cada tabela e grava no arquivo local; as telas recarregam sozinhas quando chegam dados novos, e puxar a lista para baixo sincroniza.
+- **Gravações pelas funções do banco:** retirada, devolução, consumo e cadastro, edição e exclusão de itens. Os serviços continuam validando com a cópia local, para mostrar a mensagem no campo certo, e o banco confere de novo.
+- **Mensagens de erro do Supabase e do banco** traduzidas para o usuário, com o campo do formulário destacado.
+- Retirada dos dados de exemplo da Entrega 2 e da opção "Restaurar dados de exemplo".
+
+Como a rede de desenvolvimento da IA não alcança o Supabase, ela montou um teste com o mesmo SQL do projeto num PostgreSQL local, chamando os mesmos serviços que as telas usam: 13 casos, todos passando.
+
+### O que foi aceito
+
+Tudo. A equipe testou no celular: criação de conta, entrada e saída, senha errada, sessão mantida ao fechar o app, promoção a Administrador pelo SQL Editor e preferência gravada no banco.
+
+### O que foi recusado ou alterado
+
+Nada foi recusado nesta etapa.
+
+### Por quê
+
+O login real e os dados no servidor são exigências do enunciado, e todo o resto da Entrega 3 depende deles. A troca ficou em `data/`, nos serviços e na sessão; as telas só perderam os botões das contas de exemplo e da restauração dos dados.
+
+---
+
+## Registro 18 — Chave do Gemini no próprio Supabase
+
+### O que foi pedido à IA
+
+A equipe perguntou se a chave do Gemini poderia ficar guardada no Supabase, em vez de num servidor no Render. Com a resposta, pediu que a IA fizesse a troca, criasse a função e atualizasse os documentos.
+
+### O que veio da IA
+
+A IA pesquisou na documentação do Supabase e confirmou que as **Edge Functions** podem ser criadas e publicadas pelo editor do painel, sem linha de comando, que a chave pode ser guardada nos **Secrets** do projeto e que o Supabase confere o login antes de a função rodar. Mostrou também a vantagem sobre o Render: sem o servidor "dormindo" e sem mais uma conta.
+
+Depois, escreveu:
+
+- a função `extrair-rotulo`, que confere perfil, conta e limite diário, chama o Gemini, valida a resposta e devolve só os campos do rótulo;
+- o arquivo `supabase/04-ia.sql`, com o limite de 30 leituras por dia contado no banco e restrito a Administrador e Técnico, que são os perfis que cadastram itens;
+- testes: 6 casos da função, com o Supabase e o Gemini simulados (resposta correta, campos inválidos, resposta fora do formato, Gemini fora do ar ou sem cota, limite, perfil e conta), e um caso novo no teste do banco.
+
+Também revisou a ADR-006 (a Edge Function passou a ser a alternativa escolhida e o Render ficou registrado como substituído), o PRD (RNF02, RNF15 e RNF31), o README, o plano da Entrega 3 e a modelagem.
+
+### O que foi aceito
+
+A Edge Function, a chave nos Secrets do Supabase e o limite diário no banco.
+
+### O que foi recusado ou alterado
+
+A decisão anterior, de usar o Render, foi alterada. O motivo para não usar as Edge Functions era a linha de comando e o prazo; a pesquisa mostrou que dava para fazer tudo pelo painel.
+
+### Por quê
+
+A chave continua fora do app e do repositório, a demonstração não depende de acordar um servidor, e o grupo usa um fornecedor a menos. O limite diário no banco também deixou de se perder quando o servidor reinicia.

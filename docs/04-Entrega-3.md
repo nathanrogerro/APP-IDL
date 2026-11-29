@@ -1,6 +1,6 @@
 # LabSto — Entrega 3: plano de implementação
 
-**Prazo:** 30/11, 23h59, pelo Moodle, mais a apresentação ao vivo em aula (10 minutos; qualquer integrante pode ser questionado sobre qualquer parte) · **Valor:** 50% · **Documento criado em:** 28/11
+**Prazo:** 30/11, 23h59, pelo Moodle, mais a apresentação ao vivo em aula (10 minutos; qualquer integrante pode ser questionado sobre qualquer parte) · **Valor:** 50% · **Documento criado em:** 28/11 · **Atualizado em:** 29/11 (IA numa Edge Function do Supabase, no lugar do Render)
 
 Este documento organiza a Entrega 3: o que o enunciado pede, como o LabSto atende cada exigência, o que muda no código, a ordem do trabalho, os testes antes da entrega e os riscos. Na mesma data, a equipe decidiu usar um **banco relacional** ([ADR-009](03-ADRs/ADR%20009%20—%20Banco%20de%20dados%20relacional.md)), e este plano já considera essa decisão.
 
@@ -30,12 +30,12 @@ Este documento organiza a Entrega 3: o que o enunciado pede, como o LabSto atend
 | Aplicação final totalmente funcional | Todas as telas da Entrega 2, agora com dados no servidor | `app/` | Telas prontas; falta ligar ao servidor |
 | Conexão com o banco funcional, com configuração e variáveis de ambiente documentadas | PostgreSQL no Supabase; passo a passo e variáveis no README | `data/`, README, `.env.example` | SQL pronto e testado; README atualizado; falta o código do app e o `.env.example` |
 | Autenticação funcionando, telas privadas protegidas | Supabase Auth; o porteiro de rotas da Entrega 2 continua o mesmo | `services/authService.js`, `context/AuthContext.js`, `app/(app)/_layout.js` | Porteiro pronto; falta o login real |
-| Regras de acesso aos dados | Row Level Security em todas as tabelas + funções que conferem o perfil | [`supabase/02-regras-de-acesso.sql`](../supabase/02-regras-de-acesso.sql), [`03-funcoes.sql`](../supabase/03-funcoes.sql) | **Pronto**, 21 casos testados |
+| Regras de acesso aos dados | Row Level Security em todas as tabelas + funções que conferem o perfil | [`supabase/02-regras-de-acesso.sql`](../supabase/02-regras-de-acesso.sql), [`03-funcoes.sql`](../supabase/03-funcoes.sql) | **Pronto**, 22 casos testados |
 | Modelagem do banco (BD relacional) | Diagrama, tabelas, restrições, gatilhos e exemplo de dados | [Modelagem do banco de dados](05-Modelagem-do-banco-de-dados.md) | **Pronto** |
-| IA integrada ao fluxo, utilizável quando a API falha ou responde fora do formato | Foto do rótulo → Gemini → formulário com sugestões; qualquer falha leva ao cadastro manual | `server/`, `services/iaService.js`, `app/(app)/item/foto.js` e `form.js` | Câmera pronta; falta o servidor e a chamada |
+| IA integrada ao fluxo, utilizável quando a API falha ou responde fora do formato | Foto do rótulo → Gemini → formulário com sugestões; qualquer falha leva ao cadastro manual | [`supabase/functions/extrair-rotulo`](../supabase/functions/extrair-rotulo/index.ts), `services/iaService.js`, `app/(app)/item/foto.js` e `form.js` | Câmera pronta; função escrita e testada; falta a chamada no app |
 | API externa com carregamento e erro (restrição mínima) | PubChem no detalhe do reagente | `services/pubchemService.js`, `app/(app)/item/[id].js` | Falta |
 | Recurso nativo com permissão negada (restrição mínima) | Câmera; notificação local diária, se der tempo | `app/(app)/item/foto.js` | **Pronto** (câmera) |
-| Nenhuma chave de API no repositório (restrição mínima) | Chave do Gemini só no painel do Render; `.env` no `.gitignore` | [ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md) | Mantido |
+| Nenhuma chave de API no repositório (restrição mínima) | Chave do Gemini só nos Secrets das Edge Functions do Supabase; `.env` no `.gitignore` | [ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md) | Mantido |
 | Tutorial de uso | Passo a passo com capturas de tela, por perfil | `docs/06-Tutorial-de-uso.md` | Falta |
 | Diário de bordo cobrindo o semestre | Registros da Entrega 3 a partir do 16 | [Diário](Diário-de-bordo-de-uso-de-IA.md) | Registro 16 escrito; continuar durante a implementação |
 | Apresentação ao vivo | Roteiro cronometrado novo, com login real, IA e PubChem | Roteiro em PDF | Falta |
@@ -56,9 +56,9 @@ As quatro camadas da [ADR-004](03-ADRs/ADR%20004%20—%20Arquitetura%20em%20cama
                                       │            │            │ leitura: sincronização
                      foto do rótulo   │            │ PubChem    │ gravação: funções do banco
                      + token          ▼            ▼            ▼
-                     Servidor de IA (Render)   PubChem    Supabase
-                       │ confere o token       (NIH)      ├─ Auth (login, sessão, e-mail)
-                       │ e se a conta está ativa          └─ PostgreSQL
+                     Edge Function do Supabase  PubChem    Supabase
+                       │ (extrair-rotulo)       (NIH)      ├─ Auth (login, sessão, e-mail)
+                       │ confere perfil, conta e limite    └─ PostgREST + PostgreSQL
                        ▼                                     ├─ tabelas + restrições
                      Google Gemini                           ├─ Row Level Security
                                                              └─ funções (retirada, devolução…)
@@ -89,7 +89,7 @@ As quatro camadas da [ADR-004](03-ADRs/ADR%20004%20—%20Arquitetura%20em%20cama
 | | `app/(app)/item/foto.js`, `form.js` | Envia a foto à IA e abre o formulário com os campos **destacados como sugestão** (RF09) |
 | | `app/(app)/item/[id].js` | Seção "Dados do reagente" (PubChem) com carregamento e erro só na seção |
 | | `app/(app)/(tabs)/perfil.js` | Remove "Restaurar dados de exemplo"; mantém "Simular erro nas listagens" só em modo de desenvolvimento |
-| Servidor | `server/` (novo) | Node + Express: `POST /extrair-rotulo` e `GET /saude` (para acordar o servidor antes da aula) |
+| Servidor | `supabase/functions/extrair-rotulo/index.ts` | **Pronto**: Edge Function em TypeScript que confere perfil, conta e limite, chama o Gemini e valida a resposta |
 | Banco | `supabase/` | **Pronto** |
 
 Pela arquitetura em camadas, os hooks e a maior parte das telas não mudam.
@@ -116,10 +116,10 @@ Passos que exigem login em serviços externos e só a equipe pode fazer. O passo
 
 | Serviço | O que fazer | Onde fica o resultado |
 |---|---|---|
-| **Supabase** | Criar o projeto; executar os 3 arquivos SQL; desativar a confirmação de e-mail; validade do código de 1 h; modelo do e-mail com o código | URL e chave publicável no `.env` |
+| **Supabase** | Criar o projeto; executar os arquivos SQL; desativar a confirmação de e-mail; validade do código de 1 h; modelo do e-mail com o código | URL e chave publicável no `.env` |
 | **Brevo** | Criar conta gratuita, validar o remetente e gerar a chave SMTP; colar no Supabase (SMTP Settings) | Só no painel do Supabase |
-| **Google AI Studio** | Gerar a chave do Gemini num projeto do Google **sem faturamento** e restrita à API do Gemini ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) | Só no painel do Render |
-| **Render** | Criar um *Web Service* a partir do GitHub, com a pasta `server/` como raiz, e cadastrar as variáveis | URL do servidor no `.env` |
+| **Google AI Studio** | Gerar a chave do Gemini num projeto do Google **sem faturamento** e restrita à API do Gemini ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) | Só em Supabase → Edge Functions → Secrets |
+| **Edge Function** | Executar `04-ia.sql`; criar a função `extrair-rotulo` pelo editor do painel e colar o código do repositório | Supabase |
 | **Primeiro Administrador** | Cadastrar-se pelo app e rodar o `update` do README no SQL Editor | Banco |
 
 Nenhuma dessas chaves é colada no código, no README ou numa conversa com a IA.
@@ -134,14 +134,14 @@ O enunciado exige que a IA **continue utilizável quando a API falhar ou respond
 |---|---|
 | Resposta correta | Formulário com os campos preenchidos e destacados como sugestão; nada é salvo sem "Salvar" (RF09, RNF07) |
 | A IA não leu um campo | O campo fica vazio e sinalizado; nunca inventado |
-| Servidor "dormindo" (até ~1 min) | Progresso com a mensagem "Acordando o servidor…" e o botão "Cancelar e preencher manualmente" (RNF02) |
+| Demora na resposta | Progresso com o botão "Cancelar e preencher manualmente" (RNF02) |
 | Tempo limite de 60 s, sem internet ou erro 5xx | "Não foi possível ler o rótulo agora." → formulário manual |
-| Resposta fora do formato (servidor devolve 422) | "A leitura do rótulo não deu certo." → formulário manual |
-| Limite diário atingido (429) | "Limite de leituras por hoje atingido." → formulário manual |
+| Resposta fora do formato (a função devolve 422) | "A leitura do rótulo não deu certo." → formulário manual |
+| Limite diário atingido (429) ou Gemini sem cota (502) | "Limite de leituras por hoje atingido." → formulário manual |
 | Sessão expirada ou conta desativada (401) | Volta ao login |
 | Câmera negada | Explicação, botão para abrir as configurações e cadastro manual (já pronto) |
 
-Para a apresentação: acordar o servidor (`GET /saude`) uns minutos antes e ter dois rótulos reais à mão.
+Para a apresentação: fazer uma leitura de teste minutos antes e ter dois rótulos reais à mão.
 
 ---
 
@@ -165,15 +165,15 @@ A ordem segue as dependências: sem login não há dados do servidor, e sem dado
 | Quando | Bloco | Entregável |
 |---|---|---|
 | **Sáb 28/11 (noite)** | Documentação e modelagem (este documento, ADRs, PRD, README, SQL testado) | **Pronto** |
-| | Contas: Supabase (rodar o SQL), Brevo, AI Studio, Render | Projeto no ar |
+| | Contas: Supabase (rodar o SQL), Brevo, AI Studio | Projeto no ar |
 | **Dom 29/11 (manhã)** | `data/supabase.js` + adaptador de sessão; `authService` e `AuthContext`; telas de login, cadastro e recuperação | Login real com sessão persistente, testado no celular |
 | **Dom 29/11 (tarde)** | Sincronização; gravações por funções do banco; erros do banco nos formulários | CRUD completo contra o Supabase |
-| **Dom 29/11 (noite)** | `server/` no Render; `iaService`; foto → formulário com sugestões; todos os casos de falha da seção 6 | IA no fluxo |
+| **Dom 29/11 (tarde e noite)** | Edge Function `extrair-rotulo` (**pronta**); `iaService`; foto → formulário com sugestões; todos os casos de falha da seção 6 | IA no fluxo |
 | **Seg 30/11 (manhã)** | PubChem no detalhe; dados de demonstração; RF20 e RF25 se houver tempo | Restrições mínimas completas |
 | **Seg 30/11 (tarde)** | Tutorial de uso; diário; revisão final do PRD e das ADRs; roteiro da apresentação | Documentação final |
 | **Seg 30/11 (até 20h)** | Testes da seção 9 em dois celulares e clone limpo; envio pelo Moodle com folga | Entrega |
 
-Blocos que podem andar em paralelo, se a equipe dividir: servidor da IA (`server/`), PubChem e tutorial não dependem uns dos outros.
+Blocos que podem andar em paralelo, se a equipe dividir: IA, PubChem e tutorial não dependem uns dos outros.
 
 ---
 
@@ -205,7 +205,7 @@ Feitos no celular, com o Expo Go, e não só no navegador (foi o celular que enc
 - [ ] Câmera negada leva ao cadastro manual.
 
 **Regras do banco**
-- [ ] `node supabase/teste-regras.mjs`: 21 casos passando.
+- [ ] `node supabase/teste-regras.mjs`: 22 casos passando.
 
 ---
 
@@ -216,8 +216,7 @@ Feitos no celular, com o Expo Go, e não só no navegador (foi o celular que enc
 | Um pacote com módulo nativo não carrega no Expo Go 58 (como o `expo-sqlite`) | Média | Testar cada um no primeiro uso. Compressão: reduzir a qualidade na própria câmera (`quality` do `expo-camera`). Notificação e CSV: cortar (seção 11) |
 | E-mail de recuperação não chega (SMTP mal configurado ou caindo no spam) | Média | Testar no domingo; mostrar o e-mail do Brevo na apresentação; avisar na tela para olhar o spam |
 | Projeto do Supabase pausado na hora da apresentação | Baixa | Abrir o painel no dia; o uso durante os testes já evita a pausa |
-| Servidor do Render dormindo na apresentação | Alta | Acessar `/saude` minutos antes; o cadastro manual continua funcionando |
-| Cota gratuita do Gemini esgotada ou modelo indisponível | Baixa | Limite de 30 por usuário por dia; o cadastro manual continua; trocar `GEMINI_MODEL` no painel do Render |
+| Cota gratuita do Gemini esgotada ou modelo indisponível | Baixa | Limite de 30 por usuário por dia; o cadastro manual continua; trocar o modelo pelo Secret `GEMINI_MODEL` no Supabase |
 | Rede da sala não conecta o celular ao computador | Média | `npx expo start --tunnel ngrok` ou roteador do celular (já documentado) |
 | Prazo: implementação maior que o tempo | Alta | Seguir a ordem da seção 8, que garante primeiro as exigências obrigatórias; cortar o que está na seção 11 |
 

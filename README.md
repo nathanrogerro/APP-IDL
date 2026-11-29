@@ -68,17 +68,15 @@ A partir da Entrega 3, o repositório terá um arquivo `.env.example`: copie-o p
 |---|---|---|
 | `EXPO_PUBLIC_SUPABASE_URL` | App (`.env`) | Endereço do projeto no Supabase (Project Settings → API) |
 | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | App (`.env`) | Chave publicável do Supabase. **Não é segredo**: o acesso aos dados é controlado pelas regras do banco. A chave **secreta** do Supabase nunca vai para o app |
-| `EXPO_PUBLIC_IA_URL` | App (`.env`) | Endereço do servidor de IA no Render |
-| `GEMINI_API_KEY` | **Somente** no painel do Render | Chave do Gemini. Nunca fica no app nem no repositório ([ADR-006](docs/03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
-| `GEMINI_MODEL` | Painel do Render | Modelo do Gemini usado na leitura do rótulo |
-| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Painel do Render | Usados pelo servidor de IA para conferir o token e se a conta está ativa |
+| `GEMINI_API_KEY` | **Somente** em Supabase → Edge Functions → Secrets | Chave do Gemini. Nunca fica no app nem no repositório ([ADR-006](docs/03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
+| `GEMINI_MODEL` (opcional) | Supabase → Edge Functions → Secrets | Modelo do Gemini usado na leitura do rótulo; sem ela, `gemini-2.5-flash` |
 
 ### Configuração do banco de dados (Entrega 3)
 
 O banco é um **PostgreSQL no Supabase** ([ADR-009](docs/03-ADRs/ADR%20009%20—%20Banco%20de%20dados%20relacional.md)), no plano gratuito. A modelagem completa está em [Modelagem do banco de dados](docs/05-Modelagem-do-banco-de-dados.md).
 
 1. Crie um projeto em [supabase.com](https://supabase.com) (plano gratuito).
-2. No **SQL Editor**, execute, nesta ordem, os arquivos da pasta [`supabase/`](supabase/): `01-esquema.sql`, `02-regras-de-acesso.sql` e `03-funcoes.sql`.
+2. No **SQL Editor**, execute, nesta ordem, os arquivos da pasta [`supabase/`](supabase/): `01-esquema.sql`, `02-regras-de-acesso.sql`, `03-funcoes.sql` e `04-ia.sql`.
 3. Em **Authentication → Sign In / Providers → Email**:
    - desative **Confirm email** (a conta funciona logo após o cadastro);
    - em **Email OTP Expiration**, use `3600` segundos (código de recuperação válido por 1 hora, RNF14).
@@ -95,6 +93,17 @@ where id = (select id from auth.users where email = 'seu-email@exemplo.com');
 
 Os demais perfis são alterados pelo próprio app, na tela Usuários.
 
+### Configuração da IA (Entrega 3)
+
+A leitura do rótulo roda numa **Edge Function** do Supabase, que guarda a chave do Gemini ([ADR-006](docs/03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)).
+
+1. Em [aistudio.google.com](https://aistudio.google.com), crie a chave do Gemini num projeto do Google **sem faturamento** (o pior caso é a cota acabar, nunca uma cobrança).
+2. No Supabase, em **Edge Functions → Secrets**, cadastre `GEMINI_API_KEY` com a chave. Ela existe só ali.
+3. Em **Edge Functions → Deploy a new function → Via Editor**, dê o nome `extrair-rotulo`, apague o código de exemplo, cole o conteúdo de [`supabase/functions/extrair-rotulo/index.ts`](supabase/functions/extrair-rotulo/index.ts) e clique em **Deploy function**. Deixe ligada a verificação de JWT (padrão).
+4. O app não precisa de nenhuma variável nova: ele chama a função pelo cliente do Supabase.
+
+O editor do painel não guarda histórico. Toda mudança na função é feita primeiro no arquivo do repositório e depois colada de novo no painel.
+
 **Projeto pausado:** o plano gratuito do Supabase pausa projetos sem uso por 7 dias. Se o app não conseguir carregar os dados, abra o painel do Supabase e clique em **Resume project**; os dados são preservados.
 
 ---
@@ -108,7 +117,7 @@ Os demais perfis são alterados pelo próprio app, na tela Usuários.
 | Banco local | Arquivo JSON no aparelho (**expo-file-system**) | [ADR-002](docs/03-ADRs/ADR%20002%20—%20Persistencia%20local%20remota.md) |
 | Banco remoto | **PostgreSQL** no **Supabase** (Entrega 3) | [ADR-009](docs/03-ADRs/ADR%20009%20—%20Banco%20de%20dados%20relacional.md), [ADR-001](docs/03-ADRs/ADR%20001%20—%20Modelagem%20de%20dados.md), [ADR-003](docs/03-ADRs/ADR%20003%20—%20Sincronização%20dos%20dados.md) |
 | Autenticação | **Supabase Auth** (Entrega 3) | [ADR-005](docs/03-ADRs/ADR%20005%20—%20Navegação%20e%20rotas%20protegidas.md), [ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md) |
-| IA | **Google Gemini** via servidor no **Render** (Entrega 3) | [ADR-006](docs/03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md) |
+| IA | **Google Gemini** via **Edge Function** do Supabase (Entrega 3) | [ADR-006](docs/03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md) |
 | API externa | **PubChem** (Entrega 3) | [ADR-007](docs/03-ADRs/ADR%20007%20—%20API%20externa.md) |
 | Recursos nativos | Câmera (`expo-camera`) e notificações locais (`expo-notifications`) | [PRD — RF08, RF20](docs/01-PRD.md) |
 | Estado | React Context (apenas sessão) + hooks | [ADR-004](docs/03-ADRs/ADR%20004%20—%20Arquitetura%20em%20camadas.md) |
@@ -138,8 +147,7 @@ data/           banco local (arquivo JSON), dados de exemplo e repositórios
 context/        sessão do usuário
 constants/      cores, estilos e textos fixos
 utils/          funções de data, texto e validação
-server/         servidor de IA para o Render (será criado na Entrega 3)
-supabase/       SQL do banco: tabelas, regras de acesso, funções e testes
+supabase/       SQL do banco (tabelas, regras de acesso, funções, testes) e a Edge Function da IA
 docs/           PRD, ADRs, protótipo e diário de IA
 ```
 

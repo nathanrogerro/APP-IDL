@@ -42,7 +42,7 @@ await db.exec(`
   grant usage on schema auth to anon, authenticated;
   grant usage on schema public to anon, authenticated;
 `);
-for (const f of ['01-esquema.sql', '02-regras-de-acesso.sql', '03-funcoes.sql']) await db.exec(readFileSync(DIR + f, 'utf8'));
+for (const f of ['01-esquema.sql', '02-regras-de-acesso.sql', '03-funcoes.sql', '04-ia.sql']) await db.exec(readFileSync(DIR + f, 'utf8'));
 console.log('esquema criado');
 
 const ids = {};
@@ -182,6 +182,15 @@ await caso('listar_usuarios: só Administrador, com e-mail', async () => {
   await como(ids.tec); await falha(q('select * from public.listar_usuarios()'), 'não tem permissão');
   await como(ids.admin); const r = await q('select * from public.listar_usuarios()');
   assert.equal(r.length, 4); assert.ok(r.some((u) => u.email === 'bruno@labsto.dev'));
+});
+await caso('IA: estudante não usa; técnico tem 30 leituras por dia', async () => {
+  await como(ids.est); await falha(q('select public.registrar_extracao_ia()'), 'não tem permissão');
+  await como(ids.tec);
+  assert.equal((await q('select public.registrar_extracao_ia() as r'))[0].r, 29);
+  for (let i = 0; i < 29; i++) await q('select public.registrar_extracao_ia()');
+  const e = await falha(q('select public.registrar_extracao_ia()'), 'Limite de 30 leituras');
+  assert.equal(e.hint, 'limite');
+  await falha(q('select * from public.extracoes_ia'), 'permission denied');
 });
 await caso('conta desativada não lê nem grava, mas vê o próprio registro', async () => {
   await como(ids.admin); await q('update public.usuarios set ativo=false where id=$1', [ids.est2]);

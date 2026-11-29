@@ -33,9 +33,9 @@ No contexto de um app de inventário cujos dados são naturalmente relacionados 
 | Operações com várias gravações | Transação do Firestore feita pelo app | **Funções do banco** chamadas pelo app (RPC), em [`supabase/03-funcoes.sql`](../../supabase/03-funcoes.sql) |
 | Histórico imutável | Security Rules bloqueando `update` e `delete` | Gatilho que recusa `UPDATE` e `DELETE`, até para o dono do banco |
 | Banco local | Arquivo JSON no aparelho | Sem mudança: arquivo JSON como cache ([ADR-002](ADR%20002%20—%20Persistencia%20local%20remota.md)) |
-| Servidor da IA | Render, conferindo o token do Firebase | Render, conferindo o token do Supabase ([ADR-006](ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
+| Servidor da IA | Render, conferindo o token do Firebase | **Edge Function do Supabase**, com a chave do Gemini nos Secrets do projeto (revisão de 29/11, [ADR-006](ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
 
-A modelagem completa (tabelas, diagrama, restrições, gatilhos, regras e funções) está em [Modelagem do banco de dados](../05-Modelagem-do-banco-de-dados.md). O SQL foi executado e testado num PostgreSQL real com 21 casos ([`supabase/teste-regras.mjs`](../../supabase/teste-regras.mjs)).
+A modelagem completa (tabelas, diagrama, restrições, gatilhos, regras e funções) está em [Modelagem do banco de dados](../05-Modelagem-do-banco-de-dados.md). O SQL foi executado e testado num PostgreSQL real com 22 casos ([`supabase/teste-regras.mjs`](../../supabase/teste-regras.mjs)).
 
 ### Pontos de atenção levantados na pesquisa
 
@@ -56,4 +56,4 @@ A modelagem completa (tabelas, diagrama, restrições, gatilhos, regras e funç�
 - **Custo:** Parte das regras existe em dois lugares: nos serviços do app (para mostrar a mensagem no campo certo sem esperar o servidor) e nas funções do banco (garantia final). Uma mudança de regra precisa ser feita nos dois.
 - **Custo:** Mais configuração manual no painel do Supabase (desativar confirmação de e-mail, SMTP do Brevo, validade do código de recuperação), documentada no README.
 - **Custo:** Com a confirmação de e-mail desativada, alguém pode criar uma conta com o e-mail de outra pessoa. O risco é baixo, porque toda conta nova é Estudante ([ADR-008](ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md)), mas fica registrado.
-- **Custo:** Dependência de um segundo fornecedor (Supabase) além do Render, com a pausa por inatividade do plano gratuito.
+- **Custo:** Banco, login e a função da IA dependem do mesmo fornecedor (Supabase), com a pausa por inatividade do plano gratuito.
