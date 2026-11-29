@@ -1,31 +1,55 @@
+import * as autenticacaoRepo from '../data/autenticacaoRepository';
 import * as usuariosRepo from '../data/usuariosRepository';
-import * as configuracoesRepo from '../data/configuracoesRepository';
+import { supabaseConfigurado } from '../data/supabase';
 import { emailValido, senhaValida } from '../utils/validacao';
-import { erroDeValidacao, lancarSeHouverErros } from './erros';
+import { erroDeValidacao, lancarSeHouverErros, traduzirErroDoServidor, ehFalhaDeConexao } from './erros';
 
-// Sessão do usuário.
-//
-// Fase local: o enunciado exclui a autenticação desta etapa. O login localiza a conta pelo
-// e-mail e aceita qualquer senha preenchida (README, "Usuários de exemplo"). Na Entrega 3,
-// estas funções passam a chamar o Firebase Authentication; as telas não mudam (ADR-005).
-//
-// Senhas nunca são gravadas no aparelho (RNF10).
+// Sessão do usuário com o Supabase Auth (ADR-005, ADR-009).
+// E-mail e senha ficam só no Supabase; o aparelho guarda apenas a sessão (tokens) e uma
+// cópia do próprio perfil, para abrir sem internet (RNF10, RNF11).
 
-const CHAVE_SESSAO = 'sessaoUsuarioId';
+const MENSAGEM_DESATIVADA = 'Conta desativada. Procure o responsável pelo laboratório.';
+const MENSAGEM_SEM_CONFIGURACAO =
+  'O app ainda não está ligado ao servidor: crie o arquivo .env a partir do .env.example (veja o README).';
+
+function exigirConfiguracao() {
+  if (!supabaseConfigurado) throw erroDeValidacao(MENSAGEM_SEM_CONFIGURACAO);
+}
+
+async function comMensagem(promessa) {
+  try {
+    return await promessa;
+  } catch (erro) {
+    throw traduzirErroDoServidor(erro);
+  }
+}
+
+// Lê o registro do usuário logado na tabela `usuarios` e confere se a conta está ativa (US12).
+async function carregarPerfil(sessao) {
+  const usuario = await comMensagem(usuariosRepo.buscarPorId(sessao.user.id, sessao.user.email));
+  if (!usuario || !usuario.ativo) {
+    await encerrarSessao();
+    throw erroDeValidacao(usuario ? MENSAGEM_DESATIVADA : 'Conta não encontrada. Tente se cadastrar novamente.');
+  }
+  await usuariosRepo.guardarPerfilNoAparelho(usuario);
+  return usuario;
+}
+
+async function encerrarSessao() {
+  await autenticacaoRepo.sair();
+  await usuariosRepo.apagarPerfilDoAparelho();
+}
 
 export async function entrar(email, senha) {
   const campos = {};
   if (!emailValido(email)) campos.email = 'Informe um e-mail válido.';
   if (!senha) campos.senha = 'Informe a senha.';
   lancarSeHouverErros(campos);
+  exigirConfiguracao();
 
-  const usuario = await usuariosRepo.buscarPorEmail(email);
   // Mesma mensagem para e-mail ou senha errados, sem dizer qual dos dois (US01).
-  if (!usuario) throw erroDeValidacao('E-mail ou senha inválidos.');
-  if (!usuario.ativo) throw erroDeValidacao('Conta desativada. Procure o responsável pelo laboratório.');
-
-  await configuracoesRepo.definir(CHAVE_SESSAO, usuario.id);
-  return usuario;
+  const sessao = await comMensagem(autenticacaoRepo.entrar(email.trim().toLowerCase(), senha));
+  return carregarPerfil(sessao);
 }
 
 export async function cadastrar({ nome, email, senha }) {
@@ -34,34 +58,66 @@ export async function cadastrar({ nome, email, senha }) {
   if (!emailValido(email)) campos.email = 'Informe um e-mail válido.';
   if (!senhaValida(senha)) campos.senha = 'A senha precisa ter 8 caracteres, com pelo menos 1 letra e 1 número.';
   lancarSeHouverErros(campos);
+  exigirConfiguracao();
 
-  if (await usuariosRepo.buscarPorEmail(email)) {
-    throw erroDeValidacao('E-mail já em uso.', { email: 'E-mail já em uso.' });
+  // Toda conta nova é Estudante: o próprio banco cria o registro com esse perfil (ADR-008).
+  const sessao = await comMensagem(
+    autenticacaoRepo.cadastrar({ nome: nome.trim(), email: email.trim().toLowerCase(), senha })
+  );
+  if (!sessao) {
+    // Só acontece se a confirmação de e-mail estiver ligada no Supabase (README, passo 3).
+    throw erroDeValidacao('Conta criada. Confirme o e-mail que você recebeu e depois entre.');
   }
+  return carregarPerfil(sessao);
+}
 
-  // Toda conta nova é Estudante; só um Administrador muda o perfil (ADR-008).
-  const usuario = await usuariosRepo.criar({ nome: nome.trim(), email, perfil: 'estudante' });
-  await configuracoesRepo.definir(CHAVE_SESSAO, usuario.id);
+// Usuário com sessão aberta neste aparelho, ou null (ao abrir o app).
+// Sem internet, usa a cópia do perfil guardada no aparelho. Conta desativada perde a sessão.
+export async function usuarioDaSessao() {
+  if (!supabaseConfigurado) return null;
+  let sessao;
+  try {
+    sessao = await autenticacaoRepo.sessaoAtual();
+  } catch (erro) {
+    console.warn(erro);
+    return null;
+  }
+  if (!sessao) return null;
+
+  let usuario;
+  try {
+    usuario = await usuariosRepo.buscarPorId(sessao.user.id, sessao.user.email);
+  } catch (erro) {
+    if (ehFalhaDeConexao(erro)) {
+      const guardado = await usuariosRepo.perfilGuardadoNoAparelho();
+      if (guardado && guardado.id === sessao.user.id) return guardado;
+    }
+    console.warn(erro);
+    return null;
+  }
+  if (!usuario || !usuario.ativo) {
+    await encerrarSessao();
+    return null;
+  }
+  await usuariosRepo.guardarPerfilNoAparelho(usuario);
   return usuario;
 }
 
-// Usuário com sessão aberta neste aparelho, ou null. Contas desativadas perdem a sessão.
-export async function usuarioDaSessao() {
-  const id = await configuracoesRepo.obter(CHAVE_SESSAO);
-  if (!id) return null;
-  const usuario = await usuariosRepo.buscarPorId(id);
-  if (!usuario || !usuario.ativo) {
-    await configuracoesRepo.remover(CHAVE_SESSAO);
-    return null;
-  }
-  return usuario;
+// Chama `callback` quando a sessão termina (saída nesta ou em outra parte do app).
+// Devolve a função que cancela a escuta.
+export function ouvirFimDaSessao(callback) {
+  if (!supabaseConfigurado) return () => {};
+  return autenticacaoRepo.aoMudarSessao((evento) => {
+    if (evento === 'SIGNED_OUT') callback();
+  });
 }
 
 export async function sair() {
-  await configuracoesRepo.remover(CHAVE_SESSAO);
+  await encerrarSessao();
 }
 
-// Fase local: só valida o e-mail. O envio do link (RF03) é feito pelo Firebase na Entrega 3.
+// Recuperação de senha (RF03): a tela de código entra junto com o SMTP do Brevo
+// (docs/04-Entrega-3.md). Até lá, só valida o e-mail.
 export async function solicitarRecuperacaoDeSenha(email) {
   if (!emailValido(email)) {
     throw erroDeValidacao('Informe um e-mail válido.', { email: 'Informe um e-mail válido.' });

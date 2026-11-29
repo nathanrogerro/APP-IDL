@@ -1,5 +1,5 @@
 import { getDb, emTransacao, apagarColecoes } from './db';
-import * as usuariosRepo from './usuariosRepository';
+import * as usuariosRepo from './usuariosLocaisRepository';
 import * as locaisRepo from './locaisRepository';
 import * as itensRepo from './itensRepository';
 import * as emprestimosRepo from './emprestimosRepository';

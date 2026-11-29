@@ -24,8 +24,15 @@ Aplicativo mobile para controle de inventário de reagentes, vidraria e equipame
 git clone https://github.com/nathanrogerro/APP-IDL.git
 cd APP-IDL
 npm install
+```
+
+Crie o arquivo `.env` a partir do `.env.example` e preencha o endereço e a chave publicável do Supabase (veja [Variáveis de ambiente](#variáveis-de-ambiente) e [Configuração do banco de dados](#configuração-do-banco-de-dados-entrega-3)). Depois:
+
+```bash
 npx expo start
 ```
+
+Ao atualizar o projeto (`git pull`), rode `npm install` de novo e, na primeira vez, `npx expo start --clear`.
 
 1. Um **QR code** aparece no terminal.
 2. **Android:** abra o Expo Go e toque em "Scan QR code". **iOS:** abra a câmera do iPhone e aponte para o QR code.
@@ -41,22 +48,13 @@ Esse modo não exige conta. Na primeira vez, o Expo pergunta se pode instalar o 
 
 Outra opção, sem túnel: ligue o roteador (hotspot) do celular, conecte o computador a essa rede e use o `npx expo start` normal.
 
-### Usuários de exemplo (Entrega 2)
+### Contas de acesso
 
-Nesta entrega **não há autenticação real** (ela faz parte da Entrega 3, conforme o enunciado). Na tela de login, digite um dos e-mails abaixo; **qualquer senha** é aceita. Os botões "Contas de exemplo", no fim da tela de login, preenchem os campos automaticamente. Cada usuário tem um perfil diferente, para demonstrar a [matriz de permissões](docs/01-PRD.md#matriz-de-permissões).
-
-| E-mail | Perfil |
-|---|---|
-| `admin@labsto.dev` | Administrador |
-| `tecnico@labsto.dev` | Técnico |
-| `estudante@labsto.dev` | Estudante |
-| `bruno@labsto.dev` | Estudante com **conta desativada** (o login é recusado) |
-
-Contas criadas pela tela "Criar conta" entram como Estudante e ficam salvas no aparelho.
+O login é feito pelo **Supabase Auth**: crie a conta pela tela **Criar conta** do app (nome, e-mail e senha com 8 caracteres, pelo menos 1 letra e 1 número). Toda conta nova entra como **Estudante** ([ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md)); o primeiro Administrador é definido pelo SQL Editor do Supabase (veja [Configuração do banco de dados](#configuração-do-banco-de-dados-entrega-3)), e os demais perfis pela tela Usuários. Cada perfil vê o que a [matriz de permissões](docs/01-PRD.md#matriz-de-permissões) permite.
 
 ### Dados de exemplo
 
-O app já vem com itens, locais e empréstimos de exemplo, incluindo reagentes vencidos, reagentes vencendo e um empréstimo atrasado, para que o painel e os alertas tenham conteúdo. Para voltar ao estado inicial: **Perfil → Restaurar dados de exemplo**.
+Enquanto a sincronização com o Supabase não entra (em andamento na Entrega 3), o inventário ainda é o do banco local do aparelho. O app já vem com itens, locais e empréstimos de exemplo, incluindo reagentes vencidos, reagentes vencendo e um empréstimo atrasado, para que o painel e os alertas tenham conteúdo. Para voltar ao estado inicial: **Perfil → Restaurar dados de exemplo**.
 
 Para mostrar o estado de erro das listagens, ative **Perfil → Simular erro nas listagens**: as listas passam a exibir a mensagem de erro com o botão "Tentar novamente". As duas opções aparecem no Expo Go (modo de desenvolvimento).
 
@@ -64,16 +62,40 @@ Para mostrar o estado de erro das listagens, ative **Perfil → Simular erro nas
 
 A **Entrega 2 não precisa de nenhuma variável de ambiente**.
 
-A partir da Entrega 3, copie `.env.example` para `.env` e preencha os valores. O arquivo `.env` está no `.gitignore` e **nunca** é versionado.
+A partir da Entrega 3, o repositório terá um arquivo `.env.example`: copie-o para `.env` e preencha os valores. O arquivo `.env` está no `.gitignore` e **nunca** é versionado.
 
 | Variável | Onde | Para quê |
 |---|---|---|
-| `EXPO_PUBLIC_FIREBASE_*` | App (`.env`) | Configuração do projeto Firebase. Não é segredo: o acesso aos dados é controlado pelas Security Rules |
+| `EXPO_PUBLIC_SUPABASE_URL` | App (`.env`) | Endereço do projeto no Supabase (Project Settings → API) |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | App (`.env`) | Chave publicável do Supabase. **Não é segredo**: o acesso aos dados é controlado pelas regras do banco. A chave **secreta** do Supabase nunca vai para o app |
 | `EXPO_PUBLIC_IA_URL` | App (`.env`) | Endereço do servidor de IA no Render |
 | `GEMINI_API_KEY` | **Somente** no painel do Render | Chave do Gemini. Nunca fica no app nem no repositório ([ADR-006](docs/03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
-| `GEMINI_MODEL`, `FIREBASE_PROJECT_ID` | Painel do Render | Configuração do servidor de IA |
+| `GEMINI_MODEL` | Painel do Render | Modelo do Gemini usado na leitura do rótulo |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Painel do Render | Usados pelo servidor de IA para conferir o token e se a conta está ativa |
 
-**Primeiro administrador (Entrega 3):** toda conta nova é criada como Estudante ([ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md)). Para definir o primeiro Administrador, cadastre-se pelo app, abra o [console do Firebase](https://console.firebase.google.com/) → Firestore → coleção `usuarios` → documento da sua conta, e altere o campo `perfil` para `admin`. Os demais perfis são alterados pelo próprio app, na tela Usuários.
+### Configuração do banco de dados (Entrega 3)
+
+O banco é um **PostgreSQL no Supabase** ([ADR-009](docs/03-ADRs/ADR%20009%20—%20Banco%20de%20dados%20relacional.md)), no plano gratuito. A modelagem completa está em [Modelagem do banco de dados](docs/05-Modelagem-do-banco-de-dados.md).
+
+1. Crie um projeto em [supabase.com](https://supabase.com) (plano gratuito).
+2. No **SQL Editor**, execute, nesta ordem, os arquivos da pasta [`supabase/`](supabase/): `01-esquema.sql`, `02-regras-de-acesso.sql` e `03-funcoes.sql`.
+3. Em **Authentication → Sign In / Providers → Email**:
+   - desative **Confirm email** (a conta funciona logo após o cadastro);
+   - em **Email OTP Expiration**, use `3600` segundos (código de recuperação válido por 1 hora, RNF14).
+4. Em **Authentication → Emails → SMTP Settings**, configure um SMTP próprio (o projeto usa o plano gratuito do [Brevo](https://www.brevo.com)). Sem isso, o Supabase só envia e-mails para os membros da equipe do projeto, e no máximo 2 por hora.
+5. Em **Authentication → Emails → Templates → Reset Password**, troque o link pelo código: `Seu código para redefinir a senha do LabSto é {{ .Token }}`.
+6. Copie o endereço do projeto e a chave publicável (**Project Settings → API**) para o `.env`.
+
+**Primeiro administrador:** toda conta nova é criada como Estudante ([ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md)). Para definir o primeiro Administrador, cadastre-se pelo app e execute no **SQL Editor** do Supabase, trocando o e-mail:
+
+```sql
+update public.usuarios set perfil = 'admin'
+where id = (select id from auth.users where email = 'seu-email@exemplo.com');
+```
+
+Os demais perfis são alterados pelo próprio app, na tela Usuários.
+
+**Projeto pausado:** o plano gratuito do Supabase pausa projetos sem uso por 7 dias. Se o app não conseguir carregar os dados, abra o painel do Supabase e clique em **Resume project**; os dados são preservados.
 
 ---
 
@@ -84,8 +106,8 @@ A partir da Entrega 3, copie `.env.example` para `.env` e preencha os valores. O
 | App | React Native + **Expo** (Expo Go), JavaScript | Exigência da disciplina |
 | Navegação | **Expo Router** | [ADR-005](docs/03-ADRs/ADR%20005%20—%20Navegação%20e%20rotas%20protegidas.md) |
 | Banco local | Arquivo JSON no aparelho (**expo-file-system**) | [ADR-002](docs/03-ADRs/ADR%20002%20—%20Persistencia%20local%20remota.md) |
-| Banco remoto | **Firebase Firestore** (Entrega 3) | [ADR-002](docs/03-ADRs/ADR%20002%20—%20Persistencia%20local%20remota.md), [ADR-003](docs/03-ADRs/ADR%20003%20—%20Sincronização%20dos%20dados.md) |
-| Autenticação | **Firebase Authentication** (Entrega 3) | [ADR-005](docs/03-ADRs/ADR%20005%20—%20Navegação%20e%20rotas%20protegidas.md), [ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md) |
+| Banco remoto | **PostgreSQL** no **Supabase** (Entrega 3) | [ADR-009](docs/03-ADRs/ADR%20009%20—%20Banco%20de%20dados%20relacional.md), [ADR-001](docs/03-ADRs/ADR%20001%20—%20Modelagem%20de%20dados.md), [ADR-003](docs/03-ADRs/ADR%20003%20—%20Sincronização%20dos%20dados.md) |
+| Autenticação | **Supabase Auth** (Entrega 3) | [ADR-005](docs/03-ADRs/ADR%20005%20—%20Navegação%20e%20rotas%20protegidas.md), [ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md) |
 | IA | **Google Gemini** via servidor no **Render** (Entrega 3) | [ADR-006](docs/03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md) |
 | API externa | **PubChem** (Entrega 3) | [ADR-007](docs/03-ADRs/ADR%20007%20—%20API%20externa.md) |
 | Recursos nativos | Câmera (`expo-camera`) e notificações locais (`expo-notifications`) | [PRD — RF08, RF20](docs/01-PRD.md) |
@@ -100,10 +122,10 @@ O app é organizado em quatro camadas. Cada uma só conversa com a de baixo:
 ```
 Telas (app/)  →  Hooks (hooks/)  →  Serviços (services/)  →  Repositórios (data/)
  exibem          carregando /        regras de negócio        arquivo local (Entrega 2)
- dados           erro / vazio        e transações             + Firestore (Entrega 3)
+ dados           erro / vazio        e transações             + Supabase (Entrega 3)
 ```
 
-Com isso, a troca do banco local para o Firestore na Entrega 3 fica restrita à pasta `data/`, sem reescrever as telas. Detalhes, alternativas consideradas e consequências na [ADR-004](docs/03-ADRs/ADR%20004%20—%20Arquitetura%20em%20camadas.md).
+Com isso, a chegada do banco remoto na Entrega 3 fica restrita à pasta `data/` e à sessão, sem reescrever as telas. Detalhes, alternativas consideradas e consequências na [ADR-004](docs/03-ADRs/ADR%20004%20—%20Arquitetura%20em%20camadas.md).
 
 ### Estrutura do repositório
 
@@ -116,7 +138,8 @@ data/           banco local (arquivo JSON), dados de exemplo e repositórios
 context/        sessão do usuário
 constants/      cores, estilos e textos fixos
 utils/          funções de data, texto e validação
-server/         servidor de IA para o Render (Entrega 3)
+server/         servidor de IA para o Render (será criado na Entrega 3)
+supabase/       SQL do banco: tabelas, regras de acesso, funções e testes
 docs/           PRD, ADRs, protótipo e diário de IA
 ```
 
@@ -135,4 +158,7 @@ docs/           PRD, ADRs, protótipo e diário de IA
   - [ADR-006 — Integração com a IA](docs/03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)
   - [ADR-007 — API externa: PubChem](docs/03-ADRs/ADR%20007%20—%20API%20externa.md)
   - [ADR-008 — Atribuição de perfis](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md)
+  - [ADR-009 — Banco de dados relacional](docs/03-ADRs/ADR%20009%20—%20Banco%20de%20dados%20relacional.md)
+- [Entrega 3 — plano de implementação](docs/04-Entrega-3.md)
+- [Modelagem do banco de dados](docs/05-Modelagem-do-banco-de-dados.md)
 - [Diário de bordo de uso de IA](docs/Diário-de-bordo-de-uso-de-IA.md)

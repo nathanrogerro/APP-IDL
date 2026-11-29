@@ -3,6 +3,10 @@ import { novoId } from './ids';
 import { agoraISO } from '../utils/datas';
 import { compararTexto } from '../utils/texto';
 
+// TEMPORÁRIO (Entrega 3): usuários de exemplo do banco local, usados só por data/seed.js.
+// Sai junto com os dados de exemplo locais quando a sincronização com o Supabase entrar.
+// As contas de verdade ficam em data/usuariosRepository.js (Supabase).
+//
 // Coleção `usuarios` (ADR-001). Senhas NUNCA são gravadas aqui (RNF10).
 
 // Os repositórios devolvem cópias: alterar o objeto recebido não altera o banco.

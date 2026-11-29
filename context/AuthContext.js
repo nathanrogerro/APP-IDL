@@ -3,8 +3,7 @@ import * as authService from '../services/authService';
 import { pode as podeFazer } from '../services/permissoes';
 
 // Sessão do usuário: único estado global do app (ADR-004).
-// Fase local: o usuário vem do banco local (authService). Na Entrega 3, o mesmo contexto passa
-// a escutar o Firebase Authentication, e nenhuma tela precisa mudar (ADR-005).
+// O login é feito pelo Supabase Auth (authService); as telas não sabem disso (ADR-005).
 
 const AuthContext = createContext(null);
 
@@ -24,6 +23,9 @@ export function AuthProvider({ children }) {
       ativo = false;
     };
   }, []);
+
+  // Se a sessão terminar por fora do app (token expirado e não renovado), volta ao login.
+  useEffect(() => authService.ouvirFimDaSessao(() => setUsuario(null)), []);
 
   const entrar = useCallback(async (email, senha) => {
     const u = await authService.entrar(email, senha);

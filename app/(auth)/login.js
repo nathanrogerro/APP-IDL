@@ -10,13 +10,6 @@ import { Botao } from '../../components/Botao';
 import { Aviso } from '../../components/Aviso';
 import { cores, espaco, fonte, raio, TOQUE_MINIMO } from '../../constants/tema';
 
-// Contas de exemplo listadas no README (modo de desenvolvimento / Expo Go).
-const CONTAS_DE_EXEMPLO = [
-  { rotulo: 'Administrador', email: 'admin@labsto.dev' },
-  { rotulo: 'Técnico', email: 'tecnico@labsto.dev' },
-  { rotulo: 'Estudante', email: 'estudante@labsto.dev' },
-];
-
 // RF01 / US01. Ao entrar, o layout (auth) redireciona para o Painel.
 export default function Login() {
   const insets = useSafeAreaInsets();
@@ -87,28 +80,6 @@ export default function Login() {
           <Botao titulo="Criar conta" variante="secundario" icone="person-add-outline" onPress={() => router.push('/cadastro')} />
         </View>
 
-        {__DEV__ ? (
-          <View style={estilos.exemplos}>
-            <Text style={estilos.tituloExemplos}>Contas de exemplo (qualquer senha)</Text>
-            <View style={estilos.linhaExemplos}>
-              {CONTAS_DE_EXEMPLO.map((conta) => (
-                <Pressable
-                  key={conta.email}
-                  onPress={() => {
-                    setEmail(conta.email);
-                    setSenha('exemplo123');
-                    acao.limpar();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Preencher com a conta de exemplo ${conta.rotulo}`}
-                  style={({ pressed }) => [estilos.exemplo, pressed && { opacity: 0.8 }]}
-                >
-                  <Text style={estilos.textoExemplo}>{conta.rotulo}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        ) : null}
       </ScrollView>
     </View>
   );
@@ -136,16 +107,4 @@ const estilos = StyleSheet.create({
   link: { minHeight: TOQUE_MINIMO, alignItems: 'center', justifyContent: 'center', marginTop: espaco.xs },
   textoLink: { color: cores.primaria, fontWeight: '700', fontSize: fonte.normal },
   divisor: { height: 1, backgroundColor: cores.borda, marginBottom: espaco.lg },
-  exemplos: { marginTop: espaco.xl, alignItems: 'center' },
-  tituloExemplos: { color: '#CBD5E1', fontSize: 13, marginBottom: espaco.sm },
-  linhaExemplos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm, justifyContent: 'center' },
-  exemplo: {
-    minHeight: 40,
-    paddingHorizontal: espaco.md,
-    borderRadius: raio.pilula,
-    borderWidth: 1,
-    borderColor: 'rgba(45, 212, 191, 0.5)',
-    justifyContent: 'center',
-  },
-  textoExemplo: { color: cores.destaque, fontWeight: '700', fontSize: 14 },
 });
