@@ -1,6 +1,4 @@
-import { getDb, salvar } from './db';
-import { novoId } from './ids';
-import { agoraISO } from '../utils/datas';
+import { getDb } from './db';
 
 // Coleção `movimentacoes` (ADR-001): somente inclusão. Não existe função de alterar
 // nem de apagar, e cada registro fica congelado depois de gravado (RNF20).
@@ -14,24 +12,6 @@ function maisRecentesPrimeiro(lista) {
       return b.posicao - a.posicao;
     })
     .map(({ m }) => ({ ...m }));
-}
-
-export async function criar(dados) {
-  const db = await getDb();
-  const movimentacao = Object.freeze({
-    id: dados.id || novoId(),
-    itemId: dados.itemId,
-    itemNome: dados.itemNome,
-    tipo: dados.tipo,
-    quantidade: dados.quantidade ?? null,
-    usuarioId: dados.usuarioId ?? null,
-    usuarioNome: dados.usuarioNome ?? null,
-    observacao: dados.observacao ?? null,
-    dataHora: dados.dataHora || agoraISO(),
-  });
-  db.movimentacoes.push(movimentacao);
-  await salvar();
-  return { ...movimentacao };
 }
 
 // Histórico de um item, do mais recente para o mais antigo (RF23, US09).

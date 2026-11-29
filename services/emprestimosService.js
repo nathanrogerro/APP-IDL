@@ -1,14 +1,14 @@
 import * as itensRepo from '../data/itensRepository';
 import * as emprestimosRepo from '../data/emprestimosRepository';
-import * as movimentacoesRepo from '../data/movimentacoesRepository';
-import { emTransacao } from '../data/db';
-import { hojeISO, diferencaEmDias, brParaIso, isoParaBr } from '../utils/datas';
+import { hojeISO, diferencaEmDias, brParaIso } from '../utils/datas';
 import { lerNumero, textoOuNulo, formatarQuantidade } from '../utils/texto';
-import { erroDeValidacao, lancarSeHouverErros } from './erros';
+import { erroDeValidacao, lancarSeHouverErros, comMensagem } from './erros';
+import { sincronizarDepoisDeGravar } from './sincronizacaoService';
 
 // Retirada (empréstimo), consumo e devolução (RF14, RF15, RF16, RF17; US05 e US06).
-// Toda operação grava o saldo do item, o empréstimo e o histórico NA MESMA TRANSAÇÃO:
-// se qualquer passo falhar, nada é gravado.
+// As regras são conferidas aqui, com a cópia local, para mostrar a mensagem no campo certo.
+// A gravação é feita por uma função do banco, que grava o saldo, o empréstimo e o histórico
+// NA MESMA TRANSAÇÃO e confere tudo de novo no servidor (supabase/03-funcoes.sql).
 
 function situacao(emprestimo, hoje) {
   const diasRestantes = diferencaEmDias(hoje, emprestimo.dataPrevista);
@@ -55,7 +55,7 @@ function erroDeSaldo(item) {
 }
 
 // Retirada com devolução prevista (RF14, US05).
-export async function registrarRetirada({ itemId, quantidade, finalidade, dataPrevista, usuario }) {
+export async function registrarRetirada({ itemId, quantidade, finalidade, dataPrevista }) {
   const campos = {};
   const qtd = lerQuantidade(quantidade);
   if (qtd === null) campos.quantidade = 'Informe uma quantidade maior que zero.';
@@ -70,36 +70,15 @@ export async function registrarRetirada({ itemId, quantidade, finalidade, dataPr
   const item = await itemDisponivel(itemId);
   if (qtd > item.quantidade) throw erroDeSaldo(item);
 
-  return emTransacao(async () => {
-    // A baixa só acontece se ainda houver saldo no momento da gravação.
-    const baixou = await itensRepo.ajustarQuantidade(item.id, -qtd);
-    if (!baixou) throw erroDeSaldo(await itensRepo.buscarPorId(item.id));
-
-    const emprestimo = await emprestimosRepo.criar({
-      itemId: item.id,
-      itemNome: item.nome,
-      usuarioId: usuario.id,
-      usuarioNome: usuario.nome,
-      quantidade: qtd,
-      finalidade,
-      dataRetirada: hojeISO(),
-      dataPrevista: prevista,
-    });
-    await movimentacoesRepo.criar({
-      itemId: item.id,
-      itemNome: item.nome,
-      tipo: 'retirada',
-      quantidade: qtd,
-      usuarioId: usuario.id,
-      usuarioNome: usuario.nome,
-      observacao: `${finalidade} · devolução prevista para ${isoParaBr(prevista)}`,
-    });
-    return emprestimo;
-  });
+  const id = await comMensagem(
+    emprestimosRepo.registrarRetirada({ itemId: item.id, quantidade: qtd, finalidade, dataPrevista: prevista })
+  );
+  await sincronizarDepoisDeGravar();
+  return (await emprestimosRepo.buscarPorId(id)) || { id };
 }
 
 // Consumo de reagente: baixa sem devolução e sem empréstimo (RF16).
-export async function registrarConsumo({ itemId, quantidade, finalidade, usuario }) {
+export async function registrarConsumo({ itemId, quantidade, finalidade }) {
   const qtd = lerQuantidade(quantidade);
   if (qtd === null) {
     throw erroDeValidacao('Informe uma quantidade maior que zero.', {
@@ -111,51 +90,18 @@ export async function registrarConsumo({ itemId, quantidade, finalidade, usuario
   if (item.tipo !== 'reagente') throw erroDeValidacao('O consumo só pode ser registrado para reagentes.');
   if (qtd > item.quantidade) throw erroDeSaldo(item);
 
-  await emTransacao(async () => {
-    const baixou = await itensRepo.ajustarQuantidade(item.id, -qtd);
-    if (!baixou) throw erroDeSaldo(await itensRepo.buscarPorId(item.id));
-
-    await movimentacoesRepo.criar({
-      itemId: item.id,
-      itemNome: item.nome,
-      tipo: 'consumo',
-      quantidade: qtd,
-      usuarioId: usuario.id,
-      usuarioNome: usuario.nome,
-      observacao: textoOuNulo(finalidade),
-    });
-  });
+  await comMensagem(itensRepo.registrarConsumo(item.id, qtd, textoOuNulo(finalidade)));
+  await sincronizarDepoisDeGravar();
 }
 
 // Devolução (RF15, US06): encerra o empréstimo, devolve a quantidade ao saldo e registra
-// no histórico se houve atraso.
-export async function registrarDevolucao(emprestimoId, usuario) {
+// no histórico se houve atraso (e quem retirou, se for outra pessoa).
+export async function registrarDevolucao(emprestimoId) {
   const emprestimo = await emprestimosRepo.buscarPorId(emprestimoId);
   if (!emprestimo) throw erroDeValidacao('Empréstimo não encontrado.');
   if (emprestimo.dataDevolucao) throw erroDeValidacao('Este empréstimo já foi devolvido.');
 
-  const hoje = hojeISO();
-  const atraso = Math.max(0, diferencaEmDias(emprestimo.dataPrevista, hoje));
-  const partes = [atraso > 0 ? `devolvido com atraso de ${atraso} ${atraso === 1 ? 'dia' : 'dias'}` : 'devolvido no prazo'];
-  if (usuario.id !== emprestimo.usuarioId) partes.push(`retirado por ${emprestimo.usuarioNome}`);
-
-  await emTransacao(async () => {
-    const encerrou = await emprestimosRepo.registrarDevolucao(emprestimo.id, hoje);
-    if (!encerrou) throw erroDeValidacao('Este empréstimo já foi devolvido.');
-
-    const devolveu = await itensRepo.ajustarQuantidade(emprestimo.itemId, emprestimo.quantidade);
-    if (!devolveu) throw erroDeValidacao('O item deste empréstimo não está mais no inventário.');
-
-    await movimentacoesRepo.criar({
-      itemId: emprestimo.itemId,
-      itemNome: emprestimo.itemNome,
-      tipo: 'devolucao',
-      quantidade: emprestimo.quantidade,
-      usuarioId: usuario.id,
-      usuarioNome: usuario.nome,
-      observacao: partes.join(' · '),
-    });
-  });
-
+  const atraso = await comMensagem(emprestimosRepo.registrarDevolucao(emprestimo.id));
+  await sincronizarDepoisDeGravar();
   return { atraso };
 }

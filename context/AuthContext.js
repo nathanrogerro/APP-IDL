@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as authService from '../services/authService';
+import { sincronizarEmSegundoPlano } from '../services/sincronizacaoService';
 import { pode as podeFazer } from '../services/permissoes';
 
 // Sessão do usuário: único estado global do app (ADR-004).
@@ -23,6 +24,12 @@ export function AuthProvider({ children }) {
       ativo = false;
     };
   }, []);
+
+  // Com alguém logado, traz do Supabase o que mudou (ao entrar e ao abrir o app, ADR-003).
+  const usuarioId = usuario ? usuario.id : null;
+  useEffect(() => {
+    if (usuarioId) sincronizarEmSegundoPlano();
+  }, [usuarioId]);
 
   // Se a sessão terminar por fora do app (token expirado e não renovado), volta ao login.
   useEffect(() => authService.ouvirFimDaSessao(() => setUsuario(null)), []);

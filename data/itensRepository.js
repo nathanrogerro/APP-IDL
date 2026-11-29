@@ -1,6 +1,5 @@
-import { getDb, salvar } from './db';
-import { novoId } from './ids';
-import { agoraISO } from '../utils/datas';
+import { getDb } from './db';
+import { exigirSupabase, conferir } from './supabase';
 
 // Coleção `itens` (ADR-001).
 // `quantidade` é o SALDO DISPONÍVEL (decisão 4 da ADR-001). A quantidade emprestada é
@@ -85,99 +84,6 @@ export async function contarPorLocal(localId) {
   return db.itens.filter((i) => i.localId === localId && !i.arquivado).length;
 }
 
-export async function criar(dados) {
-  const db = await getDb();
-  const agora = agoraISO();
-  const item = {
-    id: dados.id || novoId(),
-    tipo: dados.tipo,
-    nome: dados.nome,
-    nomeBusca: dados.nomeBusca,
-    concentracao: dados.concentracao ?? null,
-    fabricante: dados.fabricante ?? null,
-    lote: dados.lote ?? null,
-    cas: dados.cas ?? null,
-    observacoes: dados.observacoes ?? null,
-    validade: dados.validade ?? null,
-    quantidade: dados.quantidade,
-    unidade: dados.unidade,
-    estoqueMinimo: dados.estoqueMinimo ?? null,
-    localId: dados.localId,
-    localDescricao: dados.localDescricao,
-    origem: dados.origem || 'manual',
-    arquivado: false,
-    criadoPor: dados.criadoPor ?? null,
-    criadoEm: dados.criadoEm || agora,
-    updatedAt: agora,
-  };
-  db.itens.push(item);
-  await salvar();
-  return { ...item, emprestado: 0 };
-}
-
-const CAMPOS_EDITAVEIS = [
-  'tipo',
-  'nome',
-  'nomeBusca',
-  'concentracao',
-  'fabricante',
-  'lote',
-  'cas',
-  'observacoes',
-  'validade',
-  'quantidade',
-  'unidade',
-  'estoqueMinimo',
-  'localId',
-  'localDescricao',
-];
-
-export async function atualizar(id, campos) {
-  const db = await getDb();
-  const nomes = Object.keys(campos).filter((c) => CAMPOS_EDITAVEIS.includes(c));
-  const item = db.itens.find((i) => i.id === id);
-  if (!nomes.length || !item) return;
-  for (const c of nomes) item[c] = campos[c];
-  item.updatedAt = agoraISO();
-  await salvar();
-}
-
-// Soma `delta` ao saldo (negativo na retirada/consumo, positivo na devolução).
-// Nunca deixa o saldo negativo: devolve false se a alteração não foi aplicada.
-export async function ajustarQuantidade(id, delta) {
-  const db = await getDb();
-  const item = db.itens.find((i) => i.id === id && !i.arquivado);
-  if (!item) return false;
-  const novoSaldo = arredondar(item.quantidade + delta);
-  if (novoSaldo < 0) return false;
-  item.quantidade = novoSaldo;
-  item.updatedAt = agoraISO();
-  await salvar();
-  return true;
-}
-
-export async function arquivar(id) {
-  const db = await getDb();
-  const item = db.itens.find((i) => i.id === id);
-  if (!item) return;
-  item.arquivado = true;
-  item.updatedAt = agoraISO();
-  await salvar();
-}
-
-// Mantém a cópia `localDescricao` (desnormalização da ADR-001) quando um local é renomeado.
-export async function atualizarDescricaoDoLocal(localId, descricao) {
-  const db = await getDb();
-  const agora = agoraISO();
-  for (const item of db.itens) {
-    if (item.localId === localId) {
-      item.localDescricao = descricao;
-      item.updatedAt = agora;
-    }
-  }
-  await salvar();
-}
-
 // Totais do Painel (RF24).
 export async function resumo({ hoje, limiteVencendo }) {
   const db = await getDb();
@@ -188,4 +94,44 @@ export async function resumo({ hoje, limiteVencendo }) {
     vencidos: ativos.filter((i) => vencido(i, hoje)).length,
     abaixoMinimo: ativos.filter(abaixoDoMinimo).length,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Gravações: funções do banco (supabase/03-funcoes.sql). Cada uma grava o item e a
+// movimentação numa única transação; o app não grava direto na tabela (ADR-001).
+// ---------------------------------------------------------------------------
+
+function paraBanco(dados) {
+  return {
+    tipo: dados.tipo,
+    nome: dados.nome,
+    concentracao: dados.concentracao ?? null,
+    fabricante: dados.fabricante ?? null,
+    lote: dados.lote ?? null,
+    cas: dados.cas ?? null,
+    observacoes: dados.observacoes ?? null,
+    validade: dados.validade ?? null,
+    quantidade: dados.quantidade,
+    unidade: dados.unidade,
+    estoque_minimo: dados.estoqueMinimo ?? null,
+    local_id: dados.localId,
+    origem: dados.origem || 'manual',
+  };
+}
+
+// Devolve o id do item criado.
+export async function cadastrar(dados) {
+  return conferir(await exigirSupabase().rpc('cadastrar_item', { dados: paraBanco(dados) }));
+}
+
+export async function editar(id, dados) {
+  conferir(await exigirSupabase().rpc('editar_item', { item: id, dados: paraBanco(dados) }));
+}
+
+export async function excluir(id) {
+  conferir(await exigirSupabase().rpc('excluir_item', { item: id }));
+}
+
+export async function registrarConsumo(id, quantidade, finalidade) {
+  conferir(await exigirSupabase().rpc('registrar_consumo', { item: id, quantidade, finalidade: finalidade ?? null }));
 }

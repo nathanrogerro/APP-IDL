@@ -8,7 +8,7 @@ import { lerDados, gravarDados } from './armazenamento';
 // A versão do formato fica no campo `versao`: cada alteração futura vira um novo passo em
 // `migrar`, sem apagar os dados que já estão no aparelho.
 
-const VERSAO_ATUAL = 1;
+const VERSAO_ATUAL = 2;
 const COLECOES = ['usuarios', 'locais', 'itens', 'emprestimos', 'movimentacoes'];
 
 let banco = null;
@@ -53,10 +53,11 @@ function migrar(dados) {
     for (const colecao of COLECOES) dados[colecao] = dados[colecao] || [];
     dados.configuracoes = dados.configuracoes || {};
   }
-  // Exemplo de alteração futura:
-  // if (versao < 2) {
-  //   dados.itens.forEach((item) => { item.novoCampo = null; });
-  // }
+  // Versão 2 (Entrega 3): o arquivo passa a ser cópia do Supabase (ADR-002). Os dados de
+  // exemplo da Entrega 2 são descartados; a sincronização traz os dados do servidor.
+  if (versao < 2) {
+    for (const colecao of COLECOES) dados[colecao] = [];
+  }
   dados.versao = VERSAO_ATUAL;
 }
 
@@ -120,10 +121,33 @@ function restaurar(db, copia) {
   protegerHistorico(db);
 }
 
-// Apaga os dados das coleções (usado por "Restaurar dados de exemplo").
-// As configurações são mantidas, para não derrubar a sessão aberta.
+// Apaga a cópia dos dados do servidor (ao sair da conta ou ao entrar com outra).
+// As configurações do aparelho são mantidas.
 export async function apagarColecoes() {
   const db = await getDb();
   for (const colecao of COLECOES) db[colecao] = [];
+  await salvar();
+}
+
+// Insere ou substitui linhas pelo `id` (sincronização, ADR-003). Movimentações nunca mudam:
+// as que já existem no aparelho são mantidas como estão.
+export async function gravarLinhas(colecao, linhas) {
+  const db = await getDb();
+  const lista = db[colecao];
+  const posicao = new Map(lista.map((linha, i) => [linha.id, i]));
+  for (const linha of linhas) {
+    const i = posicao.get(linha.id);
+    if (colecao === 'movimentacoes') {
+      if (i === undefined) {
+        lista.push(Object.freeze(linha));
+        posicao.set(linha.id, lista.length - 1);
+      }
+    } else if (i === undefined) {
+      lista.push(linha);
+      posicao.set(linha.id, lista.length - 1);
+    } else {
+      lista[i] = linha;
+    }
+  }
   await salvar();
 }

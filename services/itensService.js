@@ -2,13 +2,15 @@ import * as itensRepo from '../data/itensRepository';
 import * as locaisRepo from '../data/locaisRepository';
 import * as emprestimosRepo from '../data/emprestimosRepository';
 import * as movimentacoesRepo from '../data/movimentacoesRepository';
-import { emTransacao } from '../data/db';
 import { hojeISO, somarDias, diferencaEmDias, brParaIso, isoParaBr } from '../utils/datas';
 import { normalizarBusca, lerNumero, textoOuNulo, formatarNumero } from '../utils/texto';
 import { casValido } from '../utils/validacao';
-import { erroDeValidacao, lancarSeHouverErros } from './erros';
+import { erroDeValidacao, lancarSeHouverErros, comMensagem } from './erros';
+import { sincronizarDepoisDeGravar } from './sincronizacaoService';
 
 // Regras de negócio dos itens do inventário (RF07, RF11, RF13, RF18, RF19, RF21, RF22, RF23).
+// As leituras usam a cópia local; cadastro, edição e exclusão gravam por funções do banco,
+// que registram o histórico na mesma transação (supabase/03-funcoes.sql).
 
 const TIPOS = ['reagente', 'vidraria', 'equipamento'];
 const UNIDADES = ['frasco', 'litro', 'unidade', 'caixa'];
@@ -168,19 +170,9 @@ export async function criar(form, usuario, { confirmarDuplicado = false } = {}) 
     if (existente) throw erroDeDuplicidade(existente);
   }
 
-  return emTransacao(async () => {
-    const item = await itensRepo.criar({ ...dados, origem: 'manual', criadoPor: usuario.id });
-    await movimentacoesRepo.criar({
-      itemId: item.id,
-      itemNome: item.nome,
-      tipo: 'cadastro',
-      quantidade: item.quantidade,
-      usuarioId: usuario.id,
-      usuarioNome: usuario.nome,
-      observacao: 'cadastro manual',
-    });
-    return item;
-  });
+  const id = await comMensagem(itensRepo.cadastrar({ ...dados, origem: form.origem === 'ia' ? 'ia' : 'manual' }));
+  await sincronizarDepoisDeGravar();
+  return (await itensRepo.buscarPorId(id)) || { id, ...dados };
 }
 
 const NOMES_DOS_CAMPOS = {
@@ -215,30 +207,14 @@ export async function atualizar(id, form, usuario, { confirmarDuplicado = false 
     if (existente) throw erroDeDuplicidade(existente);
   }
 
-  const descricao = alterados
-    .map((campo) =>
-      campo === 'quantidade'
-        ? `quantidade (${formatarNumero(atual.quantidade)} → ${formatarNumero(dados.quantidade)})`
-        : NOMES_DOS_CAMPOS[campo]
-    )
-    .join(', ');
-
-  await emTransacao(async () => {
-    await itensRepo.atualizar(id, dados);
-    await movimentacoesRepo.criar({
-      itemId: id,
-      itemNome: dados.nome,
-      tipo: 'edicao',
-      usuarioId: usuario.id,
-      usuarioNome: usuario.nome,
-      observacao: `campos alterados: ${descricao}`,
-    });
-  });
-  return { ...atual, ...dados };
+  // O banco registra no histórico quais campos mudaram (função editar_item).
+  await comMensagem(itensRepo.editar(id, dados));
+  await sincronizarDepoisDeGravar();
+  return (await itensRepo.buscarPorId(id)) || { ...atual, ...dados };
 }
 
 // Exclusão lógica (RF11): o item some das listas, mas o histórico continua (ADR-001, ADR-003).
-export async function excluir(id, usuario) {
+export async function excluir(id) {
   const item = await itensRepo.buscarPorId(id);
   if (!item || item.arquivado) throw erroDeValidacao('Item não encontrado. Ele pode ter sido excluído.');
 
@@ -249,15 +225,6 @@ export async function excluir(id, usuario) {
     );
   }
 
-  await emTransacao(async () => {
-    await itensRepo.arquivar(id);
-    await movimentacoesRepo.criar({
-      itemId: id,
-      itemNome: item.nome,
-      tipo: 'exclusao',
-      usuarioId: usuario.id,
-      usuarioNome: usuario.nome,
-      observacao: 'item excluído; o histórico foi mantido',
-    });
-  });
+  await comMensagem(itensRepo.excluir(id));
+  await sincronizarDepoisDeGravar();
 }

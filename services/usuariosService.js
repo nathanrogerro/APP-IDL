@@ -1,19 +1,12 @@
 import * as usuariosRepo from '../data/usuariosRepository';
 import { lerNumero } from '../utils/texto';
-import { erroDeValidacao, traduzirErroDoServidor } from './erros';
+import { erroDeValidacao, comMensagem } from './erros';
 
 // Gestão de usuários pelo Administrador (RF05, US12) e preferências de cada usuário (RF18, RF20).
 
 const PERFIS = ['admin', 'tecnico', 'estudante'];
 
 // As contas ficam no Supabase; as regras do banco conferem o perfil de quem altera (ADR-008).
-async function comMensagem(promessa) {
-  try {
-    return await promessa;
-  } catch (erro) {
-    throw traduzirErroDoServidor(erro);
-  }
-}
 
 export async function listar() {
   return comMensagem(usuariosRepo.listar());

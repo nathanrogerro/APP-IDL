@@ -1,10 +1,12 @@
 import * as locaisRepo from '../data/locaisRepository';
 import * as itensRepo from '../data/itensRepository';
-import { emTransacao } from '../data/db';
 import { descreverLocal, normalizarBusca, textoOuNulo } from '../utils/texto';
-import { erroDeValidacao, lancarSeHouverErros } from './erros';
+import { erroDeValidacao, lancarSeHouverErros, comMensagem } from './erros';
+import { sincronizarDepoisDeGravar } from './sincronizacaoService';
 
 // Locais de armazenamento: sala → armário → prateleira (RF12).
+// As regras são conferidas com a cópia local; a gravação vai ao Supabase, que confere de
+// novo (descrição única, local com itens não pode ser excluído, perfil de quem grava).
 
 // Ordem alfabética ignorando acentos ("Ácidos" junto de "Armário", e não depois de "Sais").
 export async function listar() {
@@ -33,19 +35,19 @@ async function garantirDescricaoUnica(descricao, ignorarId = null) {
 export async function criar(form) {
   const dados = validar(form);
   await garantirDescricaoUnica(dados.descricao);
-  return locaisRepo.criar(dados);
+  const { id } = await comMensagem(locaisRepo.criar(dados));
+  await sincronizarDepoisDeGravar();
+  return (await locaisRepo.buscarPorId(id)) || { id, ...dados };
 }
 
-// Ao renomear, atualiza também a cópia da descrição gravada nos itens (ADR-001, consequências).
+// Ao renomear, o banco atualiza os itens do local, e a sincronização traz a descrição nova.
 export async function atualizar(id, form) {
   const local = await locaisRepo.buscarPorId(id);
   if (!local || local.arquivado) throw erroDeValidacao('Local não encontrado.');
   const dados = validar(form);
   await garantirDescricaoUnica(dados.descricao, id);
-  await emTransacao(async () => {
-    await locaisRepo.atualizar(id, dados);
-    await itensRepo.atualizarDescricaoDoLocal(id, dados.descricao);
-  });
+  await comMensagem(locaisRepo.atualizar(id, dados));
+  await sincronizarDepoisDeGravar();
 }
 
 // Exclusão lógica, permitida só para locais vazios (RF12).
@@ -56,5 +58,6 @@ export async function excluir(id) {
       `Não é possível excluir: ${total === 1 ? 'há 1 item' : `há ${total} itens`} neste local. Mova-os para outro local antes.`
     );
   }
-  await locaisRepo.arquivar(id);
+  await comMensagem(locaisRepo.arquivar(id));
+  await sincronizarDepoisDeGravar();
 }

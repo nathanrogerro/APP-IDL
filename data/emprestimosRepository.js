@@ -1,6 +1,5 @@
-import { getDb, salvar } from './db';
-import { novoId } from './ids';
-import { agoraISO } from '../utils/datas';
+import { getDb } from './db';
+import { exigirSupabase, conferir } from './supabase';
 
 // Coleção `emprestimos` (ADR-001). `dataDevolucao` nula = empréstimo aberto.
 
@@ -47,38 +46,6 @@ export async function contarAbertosDoItem(itemId) {
   return db.emprestimos.filter((e) => e.itemId === itemId && !e.dataDevolucao).length;
 }
 
-export async function criar(dados) {
-  const db = await getDb();
-  const emprestimo = {
-    id: dados.id || novoId(),
-    itemId: dados.itemId,
-    itemNome: dados.itemNome,
-    usuarioId: dados.usuarioId,
-    usuarioNome: dados.usuarioNome,
-    quantidade: dados.quantidade,
-    finalidade: dados.finalidade ?? null,
-    dataRetirada: dados.dataRetirada,
-    dataPrevista: dados.dataPrevista,
-    dataDevolucao: dados.dataDevolucao ?? null,
-    updatedAt: agoraISO(),
-  };
-  db.emprestimos.push(emprestimo);
-  await salvar();
-  return copiar(emprestimo);
-}
-
-// Encerra o empréstimo. Impede devolver duas vezes:
-// devolve false se o empréstimo já estava encerrado.
-export async function registrarDevolucao(id, dataDevolucao) {
-  const db = await getDb();
-  const emprestimo = db.emprestimos.find((e) => e.id === id && !e.dataDevolucao);
-  if (!emprestimo) return false;
-  emprestimo.dataDevolucao = dataDevolucao;
-  emprestimo.updatedAt = agoraISO();
-  await salvar();
-  return true;
-}
-
 // Totais do Painel (RF17, RF24).
 export async function resumo({ hoje }) {
   const db = await getDb();
@@ -87,4 +54,23 @@ export async function resumo({ hoje }) {
     emprestimosAbertos: abertos.length,
     atrasados: abertos.filter((e) => e.dataPrevista < hoje).length,
   };
+}
+
+// Gravações: funções do banco (supabase/03-funcoes.sql), cada uma numa única transação.
+
+// Baixa o saldo, cria o empréstimo e registra o histórico. Devolve o id do empréstimo.
+export async function registrarRetirada({ itemId, quantidade, finalidade, dataPrevista }) {
+  return conferir(
+    await exigirSupabase().rpc('registrar_retirada', {
+      item: itemId,
+      quantidade,
+      finalidade,
+      data_prevista: dataPrevista,
+    })
+  );
+}
+
+// Encerra o empréstimo e devolve o saldo. Devolve os dias de atraso.
+export async function registrarDevolucao(id) {
+  return conferir(await exigirSupabase().rpc('registrar_devolucao', { emprestimo: id }));
 }

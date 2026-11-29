@@ -36,7 +36,7 @@ Ao atualizar o projeto (`git pull`), rode `npm install` de novo e, na primeira v
 
 1. Um **QR code** aparece no terminal.
 2. **Android:** abra o Expo Go e toque em "Scan QR code". **iOS:** abra a câmera do iPhone e aponte para o QR code.
-3. O app abre no celular. Na primeira execução, o banco local é criado e preenchido com os dados de exemplo.
+3. O app abre no celular na tela de login. Depois de entrar, ele baixa do Supabase os locais, itens, empréstimos e o histórico, e guarda uma cópia no aparelho.
 
 **O QR code não conecta?** (comum em redes da universidade, que isolam os aparelhos) Pare o servidor com `Ctrl+C` e rode:
 
@@ -52,11 +52,11 @@ Outra opção, sem túnel: ligue o roteador (hotspot) do celular, conecte o comp
 
 O login é feito pelo **Supabase Auth**: crie a conta pela tela **Criar conta** do app (nome, e-mail e senha com 8 caracteres, pelo menos 1 letra e 1 número). Toda conta nova entra como **Estudante** ([ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md)); o primeiro Administrador é definido pelo SQL Editor do Supabase (veja [Configuração do banco de dados](#configuração-do-banco-de-dados-entrega-3)), e os demais perfis pela tela Usuários. Cada perfil vê o que a [matriz de permissões](docs/01-PRD.md#matriz-de-permissões) permite.
 
-### Dados de exemplo
+### Dados e sincronização
 
-Enquanto a sincronização com o Supabase não entra (em andamento na Entrega 3), o inventário ainda é o do banco local do aparelho. O app já vem com itens, locais e empréstimos de exemplo, incluindo reagentes vencidos, reagentes vencendo e um empréstimo atrasado, para que o painel e os alertas tenham conteúdo. Para voltar ao estado inicial: **Perfil → Restaurar dados de exemplo**.
+Os dados ficam no Supabase. O app guarda uma cópia no aparelho, que permite buscar e consultar sem internet, e a atualiza ao entrar, ao abrir o app, ao **puxar a lista para baixo** e depois de cada gravação ([ADR-003](docs/03-ADRs/ADR%20003%20—%20Sincronização%20dos%20dados.md)). Ao sair da conta, a cópia é apagada do aparelho.
 
-Para mostrar o estado de erro das listagens, ative **Perfil → Simular erro nas listagens**: as listas passam a exibir a mensagem de erro com o botão "Tentar novamente". As duas opções aparecem no Expo Go (modo de desenvolvimento).
+Para mostrar o estado de erro das listagens, ative **Perfil → Simular erro nas listagens**: as listas passam a exibir a mensagem de erro com o botão "Tentar novamente". A opção aparece só no Expo Go (modo de desenvolvimento).
 
 ### Variáveis de ambiente
 

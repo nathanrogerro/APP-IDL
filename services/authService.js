@@ -2,7 +2,8 @@ import * as autenticacaoRepo from '../data/autenticacaoRepository';
 import * as usuariosRepo from '../data/usuariosRepository';
 import { supabaseConfigurado } from '../data/supabase';
 import { emailValido, senhaValida } from '../utils/validacao';
-import { erroDeValidacao, lancarSeHouverErros, traduzirErroDoServidor, ehFalhaDeConexao } from './erros';
+import { erroDeValidacao, lancarSeHouverErros, comMensagem, ehFalhaDeConexao } from './erros';
+import { apagarCopiaLocal, prepararCopiaLocal } from './sincronizacaoService';
 
 // Sessão do usuário com o Supabase Auth (ADR-005, ADR-009).
 // E-mail e senha ficam só no Supabase; o aparelho guarda apenas a sessão (tokens) e uma
@@ -16,14 +17,6 @@ function exigirConfiguracao() {
   if (!supabaseConfigurado) throw erroDeValidacao(MENSAGEM_SEM_CONFIGURACAO);
 }
 
-async function comMensagem(promessa) {
-  try {
-    return await promessa;
-  } catch (erro) {
-    throw traduzirErroDoServidor(erro);
-  }
-}
-
 // Lê o registro do usuário logado na tabela `usuarios` e confere se a conta está ativa (US12).
 async function carregarPerfil(sessao) {
   const usuario = await comMensagem(usuariosRepo.buscarPorId(sessao.user.id, sessao.user.email));
@@ -32,12 +25,15 @@ async function carregarPerfil(sessao) {
     throw erroDeValidacao(usuario ? MENSAGEM_DESATIVADA : 'Conta não encontrada. Tente se cadastrar novamente.');
   }
   await usuariosRepo.guardarPerfilNoAparelho(usuario);
+  await prepararCopiaLocal(usuario.id);
   return usuario;
 }
 
+// Ao sair, apaga também a cópia dos dados do servidor guardada no aparelho (ADR-002).
 async function encerrarSessao() {
   await autenticacaoRepo.sair();
   await usuariosRepo.apagarPerfilDoAparelho();
+  await apagarCopiaLocal();
 }
 
 export async function entrar(email, senha) {

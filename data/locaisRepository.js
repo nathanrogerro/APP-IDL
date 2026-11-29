@@ -1,9 +1,9 @@
-import { getDb, salvar } from './db';
-import { novoId } from './ids';
-import { agoraISO } from '../utils/datas';
+import { getDb } from './db';
+import { exigirSupabase, conferir } from './supabase';
 import { compararTexto } from '../utils/texto';
 
-// Coleção `locais` (ADR-001): sala → armário → prateleira. Exclusão lógica (`arquivado`).
+// Tabela `locais` (ADR-001): sala → armário → prateleira. Exclusão lógica (`arquivado`).
+// Leituras: cópia local (ADR-002). Gravações: Supabase; a sincronização traz o resultado.
 
 function copiar(local) {
   return local ? { ...local } : null;
@@ -32,39 +32,23 @@ export async function buscarPorDescricao(descricao) {
   return copiar(db.locais.find((l) => !l.arquivado && l.descricao.toLowerCase() === procurada));
 }
 
-export async function criar(dados) {
-  const db = await getDb();
-  const local = {
-    id: dados.id || novoId(),
-    sala: dados.sala,
-    armario: dados.armario ?? null,
-    prateleira: dados.prateleira ?? null,
-    descricao: dados.descricao,
-    arquivado: false,
-    updatedAt: agoraISO(),
-  };
-  db.locais.push(local);
-  await salvar();
-  return copiar(local);
+// Gravações no Supabase. A descrição é calculada pelo banco, e as regras do banco recusam
+// quem não for Administrador ou Técnico.
+export async function criar({ sala, armario, prateleira }) {
+  return conferir(
+    await exigirSupabase().from('locais').insert({ sala, armario, prateleira }).select('id').single()
+  );
 }
 
-export async function atualizar(id, dados) {
-  const db = await getDb();
-  const local = db.locais.find((l) => l.id === id);
-  if (!local) return;
-  local.sala = dados.sala;
-  local.armario = dados.armario ?? null;
-  local.prateleira = dados.prateleira ?? null;
-  local.descricao = dados.descricao;
-  local.updatedAt = agoraISO();
-  await salvar();
+async function alterar(id, campos) {
+  const alteradas = conferir(await exigirSupabase().from('locais').update(campos).eq('id', id).select('id'));
+  if (!alteradas.length) throw new Error('Local não encontrado ou sem permissão para alterá-lo.');
+}
+
+export async function atualizar(id, { sala, armario, prateleira }) {
+  await alterar(id, { sala, armario, prateleira });
 }
 
 export async function arquivar(id) {
-  const db = await getDb();
-  const local = db.locais.find((l) => l.id === id);
-  if (!local) return;
-  local.arquivado = true;
-  local.updatedAt = agoraISO();
-  await salvar();
+  await alterar(id, { arquivado: true });
 }

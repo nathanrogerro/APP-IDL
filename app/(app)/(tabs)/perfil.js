@@ -11,7 +11,6 @@ import { Etiqueta } from '../../../components/Etiqueta';
 import { Cartao, ItemDeMenu, Secao } from '../../../components/Estrutura';
 import { PERFIS, rotuloDe } from '../../../constants/rotulos';
 import { cores, espaco, fonte } from '../../../constants/tema';
-import { confirmar } from '../../../utils/confirmar';
 import { mostrarToast } from '../../../utils/toast';
 
 const ATALHOS_DE_DIAS = [15, 30, 60, 90];
@@ -41,18 +40,6 @@ export default function Perfil() {
   async function alternarNotificacoes(ativo) {
     const r = await preferencias.executar({ notificacoesAtivas: ativo });
     if (r.ok) mostrarToast(ativo ? 'Notificação diária ativada' : 'Notificação diária desativada');
-  }
-
-  async function restaurar() {
-    const ok = await confirmar({
-      titulo: 'Restaurar dados de exemplo',
-      mensagem: 'Todos os itens, locais, empréstimos e o histórico voltarão ao estado inicial. Continuar?',
-      textoConfirmar: 'Restaurar',
-      destrutivo: true,
-    });
-    if (!ok) return;
-    const r = await demo.restaurar.executar();
-    mostrarToast(r.ok ? 'Dados de exemplo restaurados' : 'Não foi possível restaurar os dados.', r.ok ? 'sucesso' : 'erro');
   }
 
   const prazoAlterado = dias !== String(usuario.diasAlertaValidade);
@@ -156,12 +143,6 @@ export default function Perfil() {
                   accessibilityLabel="Simular erro nas listagens"
                 />
               }
-            />
-            <ItemDeMenu
-              icone="refresh-outline"
-              titulo="Restaurar dados de exemplo"
-              descricao={demo.restaurar.executando ? 'Restaurando...' : 'Volta itens, locais e empréstimos ao estado inicial'}
-              onPress={demo.restaurar.executando ? undefined : restaurar}
               ultimo
             />
           </Cartao>

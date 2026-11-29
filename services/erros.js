@@ -81,3 +81,12 @@ export function traduzirErroDoServidor(erro) {
   }
   return erro;
 }
+
+// Executa uma chamada ao servidor e converte o erro dela em mensagem para o usuário.
+export async function comMensagem(promessa) {
+  try {
+    return await promessa;
+  } catch (erro) {
+    throw traduzirErroDoServidor(erro);
+  }
+}
