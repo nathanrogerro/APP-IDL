@@ -45,6 +45,8 @@ const MODELOS = ['gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-fla
 const PRAZO_TOTAL_GEMINI_MS = 50_000;
 const PRAZO_POR_TENTATIVA_MS = 30_000;
 const PRAZO_MINIMO_MS = 5_000;
+// Aparece nos Logs a cada chamada, para conferir que a versão publicada é a do repositório.
+const VERSAO = '2026-11-29.3';
 const TAMANHO_MAXIMO_BASE64 = 2_000_000; // ~1,5 MB de imagem; o app envia ≤ 500 KB (RNF08)
 const TIPOS_DE_IMAGEM = ['image/jpeg', 'image/png', 'image/webp'];
 const CAMPOS = ['nome', 'concentracao', 'fabricante', 'lote', 'cas', 'validade'] as const;
@@ -151,9 +153,11 @@ async function chamarModelo(
   completa = true
 ): Promise<Tentativa> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`;
-  let resposta: Response;
+  const inicio = Date.now();
+  const segundos = () => ((Date.now() - inicio) / 1000).toFixed(1);
+  console.log(`Gemini: tentando ${modelo} (prazo ${Math.round(prazoMs / 1000)} s${completa ? '' : ', só JSON'})`);
   try {
-    resposta = await fetch(url, {
+    const resposta = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY') ?? '' },
       body: JSON.stringify({
@@ -162,27 +166,34 @@ async function chamarModelo(
       }),
       signal: AbortSignal.timeout(prazoMs),
     });
+    if (!resposta.ok) {
+      console.error(`Gemini respondeu ${resposta.status} em ${segundos()} s (${modelo}):`, (await resposta.text()).slice(0, 500));
+      if (resposta.status === 400 && completa) {
+        return chamarModelo(modelo, imagemBase64, mimeType, prazoMs, false);
+      }
+      return { status: resposta.status, motivo: String(resposta.status) };
+    }
+    // O prazo vale também para a leitura do corpo da resposta.
+    const dados = await resposta.json();
+    const candidato = dados?.candidates?.[0];
+    const uso = dados?.usageMetadata ?? {};
+    console.log(
+      `Gemini respondeu em ${segundos()} s (${dados?.modelVersion ?? modelo}, fim: ${candidato?.finishReason}, ` +
+        `tokens: entrada ${uso.promptTokenCount}, raciocínio ${uso.thoughtsTokenCount ?? 0}, resposta ${uso.candidatesTokenCount})`
+    );
+    const partes = candidato?.content?.parts ?? [];
+    // Partes marcadas como `thought` são o raciocínio do modelo, não a resposta.
+    return {
+      texto: partes
+        .filter((p: { thought?: boolean }) => !p.thought)
+        .map((p: { text?: string }) => p.text ?? '')
+        .join(''),
+    };
   } catch (erro) {
     const tempo = erro instanceof DOMException && erro.name === 'TimeoutError';
-    console.error('Falha ao chamar o Gemini:', modelo, erro);
+    console.error(`Falha ao chamar o Gemini depois de ${segundos()} s (${modelo}):`, erro);
     return { status: 0, motivo: tempo ? `tempo esgotado em ${Math.round(prazoMs / 1000)} s` : 'sem resposta' };
   }
-  if (!resposta.ok) {
-    console.error('Gemini respondeu', resposta.status, modelo, (await resposta.text()).slice(0, 500));
-    if (resposta.status === 400 && completa) {
-      return chamarModelo(modelo, imagemBase64, mimeType, prazoMs, false);
-    }
-    return { status: resposta.status, motivo: String(resposta.status) };
-  }
-  const dados = await resposta.json();
-  const partes = dados?.candidates?.[0]?.content?.parts ?? [];
-  // Partes marcadas como `thought` são o raciocínio do modelo, não a resposta.
-  return {
-    texto: partes
-      .filter((p: { thought?: boolean }) => !p.thought)
-      .map((p: { text?: string }) => p.text ?? '')
-      .join(''),
-  };
 }
 
 // Erros em que vale tentar o próximo modelo: modelo inexistente (404), cota daquele modelo (429),
@@ -214,6 +225,7 @@ async function chamarGemini(
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CABECALHOS_CORS });
   if (req.method !== 'POST') return responder(405, { erro: 'Use POST.' });
+  console.log(`extrair-rotulo versão ${VERSAO}`);
   if (!Deno.env.get('GEMINI_API_KEY')) {
     return responder(500, { erro: 'A chave do Gemini não foi configurada nos Secrets das Edge Functions.' });
   }

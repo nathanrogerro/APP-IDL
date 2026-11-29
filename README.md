@@ -105,7 +105,7 @@ A leitura do rótulo roda numa **Edge Function** do Supabase, que guarda a chave
 
 O editor do painel não guarda histórico. Toda mudança na função é feita primeiro no arquivo do repositório e depois colada de novo no painel (**Code → Deploy updates**).
 
-**Se a leitura falhar**, o app mostra o código do erro no modo de desenvolvimento: `código 404` sem mais nada = a função não existe com o nome `extrair-rotulo`; `código 401` = token recusado (confira o passo 4); `código 502, Gemini — …` = o Google recusou ou demorou em todos os modelos tentados (o detalhe lista cada um; mais informações em **Edge Functions → extrair-rotulo → Logs**).
+**Se a leitura falhar**, o app mostra o código do erro no modo de desenvolvimento: `código 404` sem mais nada = a função não existe com o nome `extrair-rotulo`; `código 401` = token recusado (confira o passo 4); `código 502, Gemini — …` = o Google recusou ou demorou em todos os modelos tentados (o detalhe lista cada um; mais informações em **Edge Functions → extrair-rotulo → Logs**). Cada chamada registra nos Logs a versão da função (`extrair-rotulo versão …`), o modelo tentado e quanto tempo o Gemini levou; se a versão não for a do arquivo do repositório, a função publicada está desatualizada.
 
 **Projeto pausado:** o plano gratuito do Supabase pausa projetos sem uso por 7 dias. Se o app não conseguir carregar os dados, abra o painel do Supabase e clique em **Resume project**; os dados são preservados.
 
