@@ -3,7 +3,8 @@ import { cores, espaco, fonte, raio, TOQUE_MINIMO } from '../constants/tema';
 
 // Campo de texto com rótulo, marcação de obrigatório, dica e mensagem de erro (US04).
 // `children` aparece logo abaixo da caixa de texto (ex.: atalhos de data).
-export function Campo({ rotulo, obrigatorio = false, erro, dica, multilinha = false, estilo, children, ...props }) {
+// `sugerido`: campo preenchido pela leitura do rótulo, ainda não conferido (RF09).
+export function Campo({ rotulo, obrigatorio = false, erro, dica, sugerido = false, multilinha = false, estilo, children, ...props }) {
   return (
     <View style={[estilos.campo, estilo]}>
       {rotulo ? (
@@ -18,7 +19,7 @@ export function Campo({ rotulo, obrigatorio = false, erro, dica, multilinha = fa
         textAlignVertical={multilinha ? 'top' : 'center'}
         accessibilityLabel={rotulo}
         accessibilityHint={erro || dica}
-        style={[estilos.entrada, multilinha && estilos.multilinha, erro && estilos.entradaComErro]}
+        style={[estilos.entrada, multilinha && estilos.multilinha, sugerido && estilos.entradaSugerida, erro && estilos.entradaComErro]}
         {...props}
       />
       {children}
@@ -55,5 +56,6 @@ const estilos = StyleSheet.create({
     color: cores.texto,
   },
   multilinha: { minHeight: 96, paddingTop: espaco.md },
+  entradaSugerida: { borderColor: cores.primaria, borderWidth: 1.5, backgroundColor: cores.primariaClara },
   entradaComErro: { borderColor: cores.perigo, borderWidth: 1.5 },
 });

@@ -14,6 +14,7 @@ import { Formulario, SemPermissao } from '../../../components/Estrutura';
 import { TIPOS_ITEM, UNIDADES } from '../../../constants/rotulos';
 import { cores, espaco } from '../../../constants/tema';
 import { mostrarToast } from '../../../utils/toast';
+import { isoParaBr } from '../../../utils/datas';
 
 const VAZIO = {
   tipo: 'reagente',
@@ -29,12 +30,27 @@ const VAZIO = {
   validade: '',
   estoqueMinimo: '',
   observacoes: '',
+  origem: 'manual',
 };
 
+// Campos que a leitura do rótulo pela IA pode preencher (ADR-006).
+const CAMPOS_DA_IA = ['nome', 'concentracao', 'fabricante', 'lote', 'cas', 'validade'];
+
+function lerSugestao(texto) {
+  try {
+    const campos = JSON.parse(texto);
+    return campos && typeof campos === 'object' ? campos : null;
+  } catch {
+    return null;
+  }
+}
+
 // Cadastro manual (RF07, US04) e edição (RF11) de item. Parâmetro opcional `id`:
-// presente = edição. Só Administrador e Técnico podem abrir (matriz de permissões).
+// presente = edição. Parâmetro opcional `sugestao`: campos lidos do rótulo pela IA, que
+// chegam preenchidos e destacados até o usuário conferir (RF09). Nada é salvo sem "Salvar".
+// Só Administrador e Técnico podem abrir (matriz de permissões).
 export default function FormularioDeItem() {
-  const { id } = useLocalSearchParams();
+  const { id, sugestao } = useLocalSearchParams();
   const editando = typeof id === 'string' && id.length > 0;
   const { pode } = useAuth();
   const existente = useItemParaEdicao(editando ? id : null);
@@ -42,6 +58,8 @@ export default function FormularioDeItem() {
   const acao = editando ? atualizar : criar;
 
   const [form, setForm] = useState(VAZIO);
+  // campo → 'lido' (preenchido pela IA) ou 'nao-lido' (a IA não conseguiu ler)
+  const [marcasDaIa, setMarcasDaIa] = useState({});
   const preenchido = useRef(false);
   const rolagem = useRef(null);
 
@@ -52,6 +70,26 @@ export default function FormularioDeItem() {
       setForm(itemParaFormulario(existente.dados));
     }
   }, [editando, existente.dados]);
+
+  // Cadastro por foto: preenche uma única vez com os campos lidos pela IA.
+  useEffect(() => {
+    if (editando || preenchido.current || typeof sugestao !== 'string') return;
+    preenchido.current = true;
+    const campos = lerSugestao(sugestao);
+    if (!campos) return;
+    const valores = {};
+    const marcas = {};
+    for (const campo of CAMPOS_DA_IA) {
+      if (campos[campo]) {
+        valores[campo] = campo === 'validade' ? isoParaBr(campos[campo]) : campos[campo];
+        marcas[campo] = 'lido';
+      } else {
+        marcas[campo] = 'nao-lido';
+      }
+    }
+    setForm((f) => ({ ...f, ...valores, tipo: 'reagente', origem: 'ia' }));
+    setMarcasDaIa(marcas);
+  }, [editando, sugestao]);
 
   if (!pode('editarItens')) return <SemPermissao aoVoltar={() => router.back()} />;
 
@@ -68,7 +106,22 @@ export default function FormularioDeItem() {
   function alterar(campo, valor) {
     setForm((f) => ({ ...f, [campo]: valor }));
     acao.limparCampo(campo);
+    // Ao mexer no campo, o usuário já conferiu: sai o destaque de sugestão.
+    setMarcasDaIa((m) => {
+      if (!m[campo]) return m;
+      const restantes = { ...m };
+      delete restantes[campo];
+      return restantes;
+    });
   }
+
+  // Destaque e dica dos campos vindos da IA.
+  function marcaDaIa(campo) {
+    if (marcasDaIa[campo] === 'lido') return { sugerido: true, dica: 'Lido do rótulo pela IA. Confira.' };
+    if (marcasDaIa[campo] === 'nao-lido') return { dica: 'A IA não conseguiu ler este campo.' };
+    return {};
+  }
+  const veioDaIa = Object.keys(marcasDaIa).length > 0;
 
   async function salvar(confirmarDuplicado = false) {
     const r = editando
@@ -114,6 +167,12 @@ export default function FormularioDeItem() {
         ) : null}
         {acao.erro && !temErroDeCampo && !acao.duplicado ? <Aviso tom="perigo" texto={acao.erro} /> : null}
         {temErroDeCampo ? <Aviso tom="perigo" texto="Corrija os campos destacados." /> : null}
+        {veioDaIa && !temErroDeCampo ? (
+          <Aviso
+            titulo="Campos lidos do rótulo"
+            texto="Os campos destacados foram preenchidos pela IA. Confira cada um com o rótulo antes de salvar."
+          />
+        ) : null}
 
         <Seletor
           rotulo="Tipo de material"
@@ -130,6 +189,7 @@ export default function FormularioDeItem() {
           onChangeText={(t) => alterar('nome', t)}
           erro={erros.nome}
           placeholder={reagente ? 'Ex.: Acetona PA 99,5%' : 'Ex.: Béquer 250 mL'}
+          {...marcaDaIa('nome')}
         />
         <View style={estilos.linha}>
           <Campo
@@ -172,8 +232,15 @@ export default function FormularioDeItem() {
           onChange={(v) => alterar('validade', v)}
           erro={erros.validade}
           dica={reagente ? undefined : 'Opcional para vidraria e equipamentos.'}
+          {...marcaDaIa('validade')}
         />
-        <Campo rotulo="Fabricante" value={form.fabricante} onChangeText={(t) => alterar('fabricante', t)} placeholder="Ex.: Synth" />
+        <Campo
+          rotulo="Fabricante"
+          value={form.fabricante}
+          onChangeText={(t) => alterar('fabricante', t)}
+          placeholder="Ex.: Synth"
+          {...marcaDaIa('fabricante')}
+        />
         {reagente ? (
           <View style={estilos.linha}>
             <Campo
@@ -182,6 +249,7 @@ export default function FormularioDeItem() {
               onChangeText={(t) => alterar('concentracao', t)}
               placeholder="Ex.: 0,1 M"
               estilo={{ flex: 1 }}
+              {...marcaDaIa('concentracao')}
             />
             <Campo
               rotulo="Número CAS"
@@ -192,10 +260,17 @@ export default function FormularioDeItem() {
               keyboardType="numbers-and-punctuation"
               autoCapitalize="none"
               estilo={{ flex: 1 }}
+              {...marcaDaIa('cas')}
             />
           </View>
         ) : null}
-        <Campo rotulo="Lote" value={form.lote} onChangeText={(t) => alterar('lote', t)} autoCapitalize="characters" />
+        <Campo
+          rotulo="Lote"
+          value={form.lote}
+          onChangeText={(t) => alterar('lote', t)}
+          autoCapitalize="characters"
+          {...marcaDaIa('lote')}
+        />
         <Campo rotulo="Observações" value={form.observacoes} onChangeText={(t) => alterar('observacoes', t)} multilinha />
 
         <Botao
