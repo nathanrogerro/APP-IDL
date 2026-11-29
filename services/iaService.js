@@ -28,13 +28,28 @@ function validarCampos(resposta) {
   return CAMPOS.some((campo) => limpos[campo]) ? limpos : null;
 }
 
-// `foto` vem da câmera ({ uri, width, base64 }). `signal` permite cancelar pela tela.
+// Recorta a foto na área da moldura e reduz o tamanho (logo depois de fotografar).
+// `enquadramento` = { tela: { width, height }, quadro: { x, y, width, height } }, medidos na tela.
+export async function prepararFoto(foto, enquadramento) {
+  return iaRepo.prepararImagem(foto, enquadramento);
+}
+
+// Com o código HTTP no modo de desenvolvimento, para facilitar o diagnóstico.
+function comCodigo(mensagem, erro) {
+  const desenvolvimento = typeof __DEV__ !== 'undefined' && __DEV__;
+  if (!desenvolvimento || !erro) return mensagem;
+  const detalhe = [erro.status ? `código ${erro.status}` : null, erro.detalhe].filter(Boolean).join(', ');
+  return detalhe ? `${mensagem} (${detalhe})` : mensagem;
+}
+
+// `foto` é a preparada por prepararFoto ({ imagemBase64, mimeType }) ou a da câmera
+// ({ uri, base64 }). `signal` permite cancelar pela tela.
 // Devolve os campos; em caso de falha, lança ErroDeValidacao com a mensagem para o usuário
 // (ou com `cancelado: true`, quando o próprio usuário cancelou).
 export async function lerRotulo(foto, { signal } = {}) {
   let resposta;
   try {
-    const imagem = await iaRepo.prepararImagem(foto);
+    const imagem = foto.imagemBase64 ? foto : await iaRepo.prepararImagem(foto);
     resposta = await iaRepo.extrairRotulo(imagem, { signal, tempoLimiteMs: TEMPO_LIMITE_MS });
   } catch (erro) {
     if (signal && signal.aborted) {
@@ -45,7 +60,7 @@ export async function lerRotulo(foto, { signal } = {}) {
     console.warn('Leitura do rótulo falhou:', erro);
     const status = erro && erro.status;
     if (status === 429) throw erroDeValidacao(erro.message || 'Limite de leituras por hoje atingido.');
-    throw erroDeValidacao(MENSAGENS[status] || MENSAGEM_PADRAO);
+    throw erroDeValidacao(comCodigo(MENSAGENS[status] || MENSAGEM_PADRAO, erro));
   }
 
   const campos = validarCampos(resposta);

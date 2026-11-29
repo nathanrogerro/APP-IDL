@@ -1,35 +1,58 @@
 import { exigirSupabase, ErroDoServidor } from './supabase';
+import { calcularRecorte } from '../utils/recorte';
 
 // Leitura do rótulo pela IA (RF08, ADR-006): prepara a foto e chama a Edge Function
 // `extrair-rotulo` do Supabase. A chave do Gemini fica só no Supabase; o app manda a foto e
 // o token do usuário (o cliente do Supabase inclui o token sozinho).
 
-const LARGURA_MAXIMA = 1280;
-const QUALIDADE = 0.6;
+const LARGURA_MAXIMA = 1600;
+const QUALIDADE = 0.75;
 
-// Reduz a foto para JPEG de até 1280 px de largura (fica bem abaixo de 500 KB, RNF08) e
-// devolve em base64. O módulo é carregado dentro de try/catch: se não existir no Expo Go,
-// a foto segue como veio da câmera (já tirada com qualidade reduzida).
-export async function prepararImagem(foto) {
+// Prepara a foto para a IA:
+//   1. recorta só a área da moldura que aparecia na tela (com uma folga), para o rótulo
+//      ocupar a imagem inteira e as letras ficarem legíveis;
+//   2. reduz para JPEG de até 1600 px de largura (≤ 500 KB, RNF08).
+// Devolve { uri, imagemBase64, mimeType, recortada }. A `uri` é a da imagem recortada, que a
+// tela mostra para o usuário conferir antes de enviar.
+// O módulo de imagem é carregado dentro de try/catch: se não existir no Expo Go, a foto
+// segue inteira, como veio da câmera.
+export async function prepararImagem(foto, enquadramento = null) {
   try {
     const { ImageManipulator, SaveFormat } = require('expo-image-manipulator');
-    const contexto = ImageManipulator.manipulate(foto.uri);
-    if (foto.width && foto.width > LARGURA_MAXIMA) contexto.resize({ width: LARGURA_MAXIMA });
+    // Primeira passada: aplica a orientação da foto, para as medidas ficarem como na tela.
+    const original = await ImageManipulator.manipulate(foto.uri).renderAsync();
+    const recorte = enquadramento
+      ? calcularRecorte({
+          fotoLargura: original.width,
+          fotoAltura: original.height,
+          telaLargura: enquadramento.tela.width,
+          telaAltura: enquadramento.tela.height,
+          quadro: enquadramento.quadro,
+          margem: 0.12,
+        })
+      : null;
+
+    const contexto = ImageManipulator.manipulate(original);
+    if (recorte) contexto.crop(recorte);
+    const larguraFinal = recorte ? recorte.width : original.width;
+    if (larguraFinal > LARGURA_MAXIMA) contexto.resize({ width: LARGURA_MAXIMA });
     const imagem = await contexto.renderAsync();
     const salva = await imagem.saveAsync({ compress: QUALIDADE, format: SaveFormat.JPEG, base64: true });
-    if (salva.base64) return { imagemBase64: salva.base64, mimeType: 'image/jpeg' };
+    if (salva.base64) {
+      return { uri: salva.uri, imagemBase64: salva.base64, mimeType: 'image/jpeg', recortada: !!recorte };
+    }
   } catch (erro) {
-    console.warn('Não foi possível reduzir a foto; enviando a original.', erro);
+    console.warn('Não foi possível recortar a foto; enviando a original.', erro);
   }
   if (!foto.base64) throw new Error('Foto sem conteúdo para enviar.');
-  return { imagemBase64: foto.base64, mimeType: 'image/jpeg' };
+  return { uri: foto.uri, imagemBase64: foto.base64, mimeType: 'image/jpeg', recortada: false };
 }
 
 // Devolve os campos lidos ou lança ErroDoServidor com o `status` HTTP da função
 // (0 = sem conexão ou cancelado).
 export async function extrairRotulo(imagem, { signal, tempoLimiteMs } = {}) {
   const { data, error } = await exigirSupabase().functions.invoke('extrair-rotulo', {
-    body: imagem,
+    body: { imagemBase64: imagem.imagemBase64, mimeType: imagem.mimeType },
     signal,
     timeout: tempoLimiteMs,
   });
@@ -37,13 +60,15 @@ export async function extrairRotulo(imagem, { signal, tempoLimiteMs } = {}) {
 
   const resposta = error.context;
   if (resposta && typeof resposta.status === 'number') {
-    let mensagem = null;
+    let corpo = {};
     try {
-      mensagem = (await resposta.json()).erro;
+      corpo = (await resposta.json()) || {};
     } catch {
       // corpo vazio ou não JSON
     }
-    throw new ErroDoServidor({ message: mensagem || error.message, code: 'ia', status: resposta.status });
+    const falha = new ErroDoServidor({ message: corpo.erro || error.message, code: 'ia', status: resposta.status });
+    falha.detalhe = corpo.detalhe || null;
+    throw falha;
   }
   throw new ErroDoServidor({ message: error.message, code: 'ia', status: 0 });
 }

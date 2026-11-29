@@ -18,6 +18,7 @@
 //   200 { campos: { nome, concentracao, fabricante, lote, cas, validade } }  (campo ilegível = null)
 //   400 pedido inválido · 401 sessão ou conta · 403 perfil · 422 leitura fora do formato
 //   429 limite diário · 502 falha do Gemini · 500 configuração ausente
+// Os erros trazem `detalhe` (sem dados sensíveis), que o app mostra no modo de desenvolvimento.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -101,7 +102,10 @@ function extrairJson(texto: string): unknown {
   }
 }
 
-async function chamarGemini(imagemBase64: string, mimeType: string): Promise<{ texto: string } | { falha: string }> {
+async function chamarGemini(
+  imagemBase64: string,
+  mimeType: string
+): Promise<{ texto: string } | { falha: string; detalhe: string }> {
   const modelo = Deno.env.get('GEMINI_MODEL') || MODELO_PADRAO;
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`;
   try {
@@ -115,15 +119,15 @@ async function chamarGemini(imagemBase64: string, mimeType: string): Promise<{ t
       signal: AbortSignal.timeout(TEMPO_LIMITE_GEMINI_MS),
     });
     if (!resposta.ok) {
-      console.error('Gemini respondeu', resposta.status, (await resposta.text()).slice(0, 500));
-      return { falha: resposta.status === 429 ? 'cota' : 'erro' };
+      console.error('Gemini respondeu', resposta.status, modelo, (await resposta.text()).slice(0, 500));
+      return { falha: resposta.status === 429 ? 'cota' : 'erro', detalhe: `Gemini ${resposta.status} (${modelo})` };
     }
     const dados = await resposta.json();
     const partes = dados?.candidates?.[0]?.content?.parts ?? [];
     return { texto: partes.map((p: { text?: string }) => p.text ?? '').join('') };
   } catch (erro) {
     console.error('Falha ao chamar o Gemini:', erro);
-    return { falha: 'erro' };
+    return { falha: 'erro', detalhe: 'Gemini sem resposta' };
   }
 }
 
@@ -164,10 +168,14 @@ Deno.serve(async (req) => {
   if ('falha' in resultado) {
     return responder(502, {
       erro: resultado.falha === 'cota' ? 'A IA atingiu o limite de uso no momento.' : 'A IA não respondeu.',
+      detalhe: resultado.detalhe,
     });
   }
 
   const campos = validarCampos(extrairJson(resultado.texto));
-  if (!campos) return responder(422, { erro: 'A leitura do rótulo não deu certo.' });
+  if (!campos) {
+    console.error('Resposta fora do formato:', resultado.texto.slice(0, 500));
+    return responder(422, { erro: 'A leitura do rótulo não deu certo.', detalhe: 'resposta fora do formato' });
+  }
   return responder(200, { campos });
 });

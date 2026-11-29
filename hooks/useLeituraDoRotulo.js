@@ -24,9 +24,19 @@ export function useLeituraDoRotulo() {
     }
   }, []);
 
+  // Recorta a foto na moldura logo depois de fotografar; se falhar, segue com a foto inteira.
+  const preparar = useCallback(async (foto, enquadramento) => {
+    try {
+      return await iaService.prepararFoto(foto, enquadramento);
+    } catch (erro) {
+      console.warn(erro);
+      return foto;
+    }
+  }, []);
+
   const cancelar = useCallback(() => {
     if (controle.current) controle.current.abort();
   }, []);
 
-  return { ler, cancelar, lendo };
+  return { ler, preparar, cancelar, lendo };
 }

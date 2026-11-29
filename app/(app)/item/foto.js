@@ -25,6 +25,9 @@ export default function CadastroPorFoto() {
   const [capturando, setCapturando] = useState(false);
   const [foto, setFoto] = useState(null);
   const leitura = useLeituraDoRotulo();
+  // Medidas da tela da câmera e da moldura, para recortar a foto no que estava enquadrado.
+  const tela = useRef(null);
+  const quadro = useRef(null);
 
   if (!pode('editarItens')) return <SemPermissao aoVoltar={() => router.back()} />;
   if (!permissao) return <TelaCarregando texto="Verificando a permissão da câmera..." />;
@@ -60,8 +63,9 @@ export default function CadastroPorFoto() {
     if (!camera.current || capturando) return;
     setCapturando(true);
     try {
-      const resultado = await camera.current.takePictureAsync({ quality: 0.5, base64: true });
-      setFoto(resultado);
+      const resultado = await camera.current.takePictureAsync({ quality: 0.8, base64: true });
+      const enquadramento = tela.current && quadro.current ? { tela: tela.current, quadro: quadro.current } : null;
+      setFoto(await leitura.preparar(resultado, enquadramento));
     } catch (erro) {
       console.warn(erro);
       mostrarToast('Não foi possível tirar a foto. Tente novamente.', 'erro');
@@ -84,6 +88,9 @@ export default function CadastroPorFoto() {
     return (
       <View style={estilos.escuro}>
         <Image source={{ uri: foto.uri }} style={estilos.previa} resizeMode="contain" accessibilityLabel="Foto do rótulo" />
+        <Text style={estilos.avisoPrevia}>
+          {foto.recortada ? 'Esta é a parte que vai para a IA. O texto está legível?' : 'Confira se o texto do rótulo está legível.'}
+        </Text>
         {leitura.lendo ? (
           <View style={[estilos.barraLendo, { paddingBottom: insets.bottom + espaco.lg }]} accessibilityLiveRegion="polite">
             <View style={estilos.linhaLendo}>
@@ -103,16 +110,16 @@ export default function CadastroPorFoto() {
   }
 
   return (
-    <View style={estilos.escuro}>
+    <View style={estilos.escuro} onLayout={(e) => (tela.current = e.nativeEvent.layout)}>
       <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" onCameraReady={() => setPronta(true)} />
       <View style={estilos.moldura} pointerEvents="none">
-        <View style={estilos.quadro}>
+        <View style={estilos.quadro} onLayout={(e) => (quadro.current = e.nativeEvent.layout)}>
           <View style={[estilos.canto, estilos.cantoSE]} />
           <View style={[estilos.canto, estilos.cantoSD]} />
           <View style={[estilos.canto, estilos.cantoIE]} />
           <View style={[estilos.canto, estilos.cantoID]} />
         </View>
-        <Text style={estilos.instrucao}>Enquadre o rótulo do reagente</Text>
+        <Text style={estilos.instrucao}>Enquadre o rótulo dentro da moldura</Text>
       </View>
       <View style={[estilos.controles, { paddingBottom: insets.bottom + espaco.lg }]}>
         <Pressable
@@ -156,6 +163,7 @@ const estilos = StyleSheet.create({
   botao: { alignSelf: 'stretch' },
   escuro: { flex: 1, backgroundColor: '#000' },
   previa: { flex: 1 },
+  avisoPrevia: { color: '#FFFFFF', textAlign: 'center', padding: espaco.md, fontSize: fonte.normal, fontWeight: '600' },
   barra: { flexDirection: 'row', gap: espaco.md, padding: espaco.lg, backgroundColor: cores.cabecalho },
   barraLendo: { gap: espaco.md, padding: espaco.lg, backgroundColor: cores.cabecalho },
   linhaLendo: { flexDirection: 'row', alignItems: 'center', gap: espaco.md },
