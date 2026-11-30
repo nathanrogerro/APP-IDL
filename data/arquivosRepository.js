@@ -42,15 +42,17 @@ export async function gerarPdf(html, nomeDoArquivo) {
 
 // O expo-print cria o arquivo com um nome aleatório; com o nome certo, quem recebe o PDF
 // sabe do que se trata. Se não der para renomear, segue com o nome original.
-function renomear(uri, nomeDoArquivo) {
+// No SDK 58, `move` é assíncrono (devolve uma Promise): precisa de `await`, senão a falha
+// escapa do try/catch e o compartilhamento recebe um arquivo que ainda não existe.
+async function renomear(uri, nomeDoArquivo) {
   try {
     const { File, Paths } = require('expo-file-system');
+    const origem = new File(uri);
     const destino = new File(Paths.cache, nomeDoArquivo);
-    if (destino.exists) destino.delete();
-    new File(uri).move(destino);
-    return destino.uri;
+    await origem.move(destino, { overwrite: true });
+    return destino.exists ? destino.uri : origem.uri;
   } catch (erro) {
-    console.warn('Não foi possível renomear o PDF:', erro);
+    console.warn('Não foi possível renomear o PDF; segue com o nome original.', erro);
     return uri;
   }
 }
