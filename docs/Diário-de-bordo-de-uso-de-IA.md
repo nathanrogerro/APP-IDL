@@ -780,6 +780,8 @@ Os módulos novos (`expo-notifications`, `expo-print` e `expo-sharing`) são car
 
 A IA também revisou o PRD (RF20, RF25, RNF17, RNF27, US11, matriz de permissões e mapa de telas, que passou a ter 11 telas privadas), com um registro de revisão, e o plano da Entrega 3.
 
+No teste no celular, a PubChem e a tela do relatório funcionaram, mas o compartilhamento do PDF mostrou o erro "Uncaught (in promise)". A causa: no SDK 58, a função que renomeia o arquivo (`File.move`) é assíncrona, e o código a chamava sem `await`, então a falha escapava do tratamento de erro. A IA corrigiu, acrescentou ao teste um caso com o `move` falhando e registrou que os testes simulados não pegaram o erro porque a simulação tratava o `move` como síncrono.
+
 ### O que foi aceito
 
 A notificação com a agenda de 7 dias e a tela do relatório com o PDF.
