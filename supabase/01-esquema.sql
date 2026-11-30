@@ -2,6 +2,7 @@
 -- 01-esquema.sql: tabelas, restrições, índices e gatilhos (PostgreSQL / Supabase)
 --
 -- Ordem de execução no SQL Editor do Supabase: 01-esquema.sql → 02-regras-de-acesso.sql → 03-funcoes.sql
+-- → 04-ia.sql. Opcionais: 06-contas-de-teste.sql e 07-dados-de-exemplo.sql (05-resetar.sql apaga tudo).
 -- Modelagem explicada em docs/05-Modelagem-do-banco-de-dados.md e na ADR-001.
 --
 -- O esquema `auth` (tabela auth.users e função auth.uid()) é criado pelo próprio Supabase.

@@ -29,7 +29,7 @@ No contexto de um app acadêmico executado no Expo Go, limitado a serviços grat
 
 ```
 App (Administrador ou Técnico logado)
-  │  1. tira a foto, comprime (≤ 500 KB, RNF08)
+  │  1. tira a foto, recorta na moldura e comprime (≤ 500 KB, RNF08)
   │  2. chama a Edge Function `extrair-rotulo` (supabase.functions.invoke)
   │     Authorization: Bearer <token de acesso do Supabase Auth>
   │     { imagemBase64, mimeType }

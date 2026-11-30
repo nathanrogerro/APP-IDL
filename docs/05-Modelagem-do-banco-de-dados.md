@@ -22,6 +22,8 @@ erDiagram
     AUTH_USERS ||--|| USUARIOS : "mesma conta"
     USUARIOS ||--o{ EMPRESTIMOS : "retira"
     USUARIOS ||--o{ MOVIMENTACOES : "realiza"
+    USUARIOS ||--o{ ITENS : "cadastra"
+    USUARIOS ||--o{ EXTRACOES_IA : "usa a IA"
     LOCAIS ||--o{ ITENS : "guarda"
     ITENS ||--o{ EMPRESTIMOS : "é emprestado em"
     ITENS ||--o{ MOVIMENTACOES : "tem histórico"
@@ -92,6 +94,11 @@ erDiagram
         text tipo "cadastro | edicao | retirada | devolucao | consumo | exclusao"
         numeric quantidade
         text observacao
+        timestamptz data_hora
+    }
+    EXTRACOES_IA {
+        bigint id PK
+        uuid usuario_id FK
         timestamptz data_hora
     }
 ```
@@ -174,7 +181,7 @@ Histórico de cada item. **Somente inclusão**: um gatilho recusa `UPDATE` e `DE
 | `usuario_id` | `uuid` | Quem fez; chave estrangeira para `usuarios` |
 | `tipo` | `text` | `cadastro`, `edicao`, `retirada`, `devolucao`, `consumo` ou `exclusao` |
 | `quantidade` | `numeric(12,3)` | Quando se aplica |
-| `observacao` | `text` | Ex.: "Aula prática · devolução prevista para 05/12/2026", "campos alterados: nome, quantidade (10 → 12)" |
+| `observacao` | `text` | Ex.: "Aula prática · devolução prevista para 05/12/2026", "campos alterados: nome, quantidade" |
 | `data_hora` | `timestamptz` | Horário do servidor |
 
 ### `extracoes_ia`
@@ -204,7 +211,7 @@ Uma linha por leitura de rótulo pedida à IA, usada só para o limite de 30 por
 | Gatilho | Tabela | O que faz |
 |---|---|---|
 | `*_updated_at` | usuarios, locais, itens, emprestimos | Preenche `updated_at` com o horário do servidor a cada alteração |
-| `movimentacoes_imutaveis` | movimentacoes | Recusa `UPDATE` e `DELETE` |
+| `movimentacoes_imutaveis` | movimentacoes | Recusa `UPDATE` e `DELETE`, linha a linha. O `TRUNCATE` do script de reset (`05-resetar.sql`), que só o dono do banco executa pelo painel, apaga a tabela inteira sem passar pelo gatilho; o app e a API não têm permissão para ele |
 | `novo_usuario_do_auth` | auth.users | Cria o registro em `usuarios` como Estudante, com o nome informado no cadastro |
 | `usuarios_protecao` | usuarios | Só o Administrador muda `perfil` e `ativo`, nunca os da própria conta; ninguém muda nome e preferências de outra pessoa |
 | `locais_exclusao` | locais | Recusa excluir um local com itens ativos |
@@ -282,7 +289,7 @@ Depois de cadastrar um local, um reagente e registrar uma retirada:
 
 ## Como foi testado
 
-O arquivo [`supabase/teste-regras.mjs`](../supabase/teste-regras.mjs) executa os três arquivos SQL num PostgreSQL real (PGlite, o PostgreSQL compilado para rodar dentro do Node), com um esboço do que o Supabase fornece (papéis `anon` e `authenticated`, tabela `auth.users` e função `auth.uid()`), e confere 22 casos, entre eles:
+O arquivo [`supabase/teste-regras.mjs`](../supabase/teste-regras.mjs) executa os arquivos `01` a `04` num PostgreSQL real (PGlite, o PostgreSQL compilado para rodar dentro do Node), com um esboço do que o Supabase fornece (papéis `anon` e `authenticated`, tabela `auth.users` e função `auth.uid()`), e confere 22 casos, entre eles:
 
 - cadastro sempre como Estudante; Estudante não consegue se promover; primeiro Administrador definido pelo painel;
 - visitante sem login não lê nada; conta desativada não lê nem grava, mas vê o próprio registro;

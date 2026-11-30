@@ -187,8 +187,9 @@ data/           repositórios: Supabase, cópia local (arquivo JSON), IA, PubChe
 context/        sessão do usuário
 constants/      cores, estilos e textos fixos
 utils/          funções de data, texto e validação
-supabase/       SQL do banco (tabelas, regras de acesso, funções, testes) e a Edge Function da IA
-docs/           PRD, ADRs, protótipo e diário de IA
+supabase/       SQL do banco (tabelas, regras de acesso, funções, teste das regras, reset, contas de teste
+                e dados de exemplo) e a Edge Function da IA
+docs/           PRD, protótipo, ADRs, plano da Entrega 3, modelagem do banco, tutorial e diário de IA
 ```
 
 ---

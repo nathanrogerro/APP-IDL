@@ -38,7 +38,7 @@ Baixar todos os itens novamente a cada sincronização seria desperdício: num i
    ```
 
    A **margem de 2 minutos** cobre as transações em andamento (problema 3): as transações do LabSto duram milissegundos, então nenhuma gravação fica de fora. As linhas repetidas não causam problema, porque a gravação na cópia local é um *upsert* (insere ou substitui pelo `id`).
-6. **O que é sincronizado:** `itens_detalhados`, `emprestimos_detalhados` e `movimentacoes_detalhadas` (visões que já trazem os nomes por JOIN, [ADR-001](ADR%20001%20—%20Modelagem%20de%20dados.md)) e `locais`. Da tabela `usuarios`, só o registro de quem está logado, para saber o perfil e as preferências.
+6. **O que é sincronizado:** `itens_detalhados`, `emprestimos_detalhados` e `movimentacoes_detalhadas` (visões que já trazem os nomes por JOIN, [ADR-001](ADR%20001%20—%20Modelagem%20de%20dados.md)) e `locais`. A tabela `usuarios` não é sincronizada: o registro de quem está logado (perfil e preferências) é lido ao entrar e ao abrir o app.
 7. **Nomes nas visões:** renomear um local, um item ou um usuário atualiza, por gatilho, o `updated_at` dos itens ou empréstimos ligados a ele, para que o nome novo chegue na próxima sincronização.
 8. **Quando sincronizar:** ao entrar na conta, ao abrir o app, ao puxar a lista para baixo (*pull to refresh*) e logo após cada gravação feita pelo próprio usuário.
 9. A **primeira sincronização** de um aparelho (`lastSyncAt` vazio) baixa tudo uma única vez.
@@ -54,3 +54,4 @@ Baixar todos os itens novamente a cada sincronização seria desperdício: num i
 - **Custo:** Toda consulta de tela precisa filtrar `arquivado`; essa regra fica nos repositórios ([ADR-004](ADR%20004%20—%20Arquitetura%20em%20camadas.md)) para não ser esquecida.
 - **Custo:** O app precisa controlar `lastSyncAt` e falhas no meio da sincronização: se a sincronização de uma tabela falhar, o `lastSyncAt` dela não é atualizado e a próxima tentativa repete a busca.
 - **Custo:** A margem de 2 minutos baixa de novo algumas linhas a cada sincronização; são poucas e o *upsert* as descarta.
+- **Observação:** O script de reset das demonstrações (`supabase/05-resetar.sql`) apaga os dados fisicamente, e isso não chega aos aparelhos pela sincronização. Por isso, depois de um reset, cada pessoa sai e entra de novo no app: ao sair, a cópia local é apagada.

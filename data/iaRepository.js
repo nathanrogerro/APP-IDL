@@ -5,13 +5,13 @@ import { calcularRecorte } from '../utils/recorte';
 // `extrair-rotulo` do Supabase. A chave do Gemini fica só no Supabase; o app manda a foto e
 // o token do usuário (o cliente do Supabase inclui o token sozinho).
 
-const LARGURA_MAXIMA = 1600;
+const LADO_MAXIMO = 1600;
 const QUALIDADE = 0.75;
 
 // Prepara a foto para a IA:
 //   1. recorta só a área da moldura que aparecia na tela (com uma folga), para o rótulo
 //      ocupar a imagem inteira e as letras ficarem legíveis;
-//   2. reduz para JPEG de até 1600 px de largura (≤ 500 KB, RNF08).
+//   2. reduz para JPEG com o lado maior de até 1600 px (≤ 500 KB, RNF08).
 // Devolve { uri, imagemBase64, mimeType, recortada }. A `uri` é a da imagem recortada, que a
 // tela mostra para o usuário conferir antes de enviar.
 // O módulo de imagem é carregado dentro de try/catch: se não existir no Expo Go, a foto
@@ -34,8 +34,12 @@ export async function prepararImagem(foto, enquadramento = null) {
 
     const contexto = ImageManipulator.manipulate(original);
     if (recorte) contexto.crop(recorte);
-    const larguraFinal = recorte ? recorte.width : original.width;
-    if (larguraFinal > LARGURA_MAXIMA) contexto.resize({ width: LARGURA_MAXIMA });
+    // Lado maior com no máximo 1600 px (RNF08), mantendo a proporção.
+    const largura = recorte ? recorte.width : original.width;
+    const altura = recorte ? recorte.height : original.height;
+    if (Math.max(largura, altura) > LADO_MAXIMO) {
+      contexto.resize(largura >= altura ? { width: LADO_MAXIMO } : { height: LADO_MAXIMO });
+    }
     const imagem = await contexto.renderAsync();
     const salva = await imagem.saveAsync({ compress: QUALIDADE, format: SaveFormat.JPEG, base64: true });
     if (salva.base64) {

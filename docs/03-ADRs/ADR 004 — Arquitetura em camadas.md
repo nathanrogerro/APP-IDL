@@ -36,8 +36,8 @@ No contexto de um app que começa usando apenas um banco local e na Entrega 3 pa
 └──────────────┬───────────────────────────────────────────────────┘
                │ chamam
 ┌──────────────▼──────── SERVIÇOS (services/) ─────────────────────┐
-│ Regras de negócio: saldo, datas, permissões, histórico,          │
-│ transações. Chamadas à IA e à PubChem.                           │
+│ Regras de negócio: saldo, datas, permissões, mensagens de erro.  │
+│ Chamadas às funções do banco, à IA e à PubChem.                  │
 └──────────────┬───────────────────────────────────────────────────┘
                │ chamam
 ┌──────────────▼────── REPOSITÓRIOS (data/) ───────────────────────┐
@@ -63,9 +63,12 @@ app/                     telas (rotas do Expo Router, ADR-005)
 components/              componentes visuais reutilizáveis (EstadoLista, CartaoItem, Botao...)
 hooks/                   useItens, useItem, useEmprestimos, useLocais, usePainel...
 services/                itensService, emprestimosService, locaisService, usuariosService,
-                         iaService (E3), pubchemService (E3)
-data/                    db.js (arquivo local e transações), armazenamento.js, seed.js,
-                         *Repository.js (um por coleção da ADR-001)
+                         painelService, authService, sincronizacaoService, permissoes, erros
+                         + Entrega 3: iaService, pubchemService, relatorioService, notificacoesService
+data/                    db.js (arquivo local), armazenamento.js, configuracoesRepository,
+                         *Repository.js (um por tabela da ADR-001)
+                         + Entrega 3: supabase.js, sincronizacao.js, autenticacaoRepository,
+                         iaRepository, pubchemRepository, arquivosRepository, notificacoesRepository
 context/                 AuthContext.js
 constants/               cores, espaçamentos, textos fixos
 utils/                   funções puras de data, texto e validação (usadas por todas as camadas)
@@ -75,14 +78,14 @@ utils/                   funções puras de data, texto e validação (usadas po
 
 O erro nasce na camada que tem a informação e sobe até a camada que sabe exibi-lo:
 
-1. O **repositório** lança o erro técnico (falha ao ler ou gravar o arquivo local, sem conexão).
+1. O **repositório** lança o erro técnico (falha ao ler ou gravar o arquivo local, sem conexão, erro devolvido pelo Supabase).
 2. O **serviço** lança erros de regra com mensagem pronta para o usuário (`"Saldo insuficiente. Disponível: 3."`).
 3. O **hook** captura e expõe em `erro`.
 4. A **tela** exibe: em listagens, pelo componente `EstadoLista` (com "Tentar novamente"); em formulários, junto ao campo.
 
 ### Componente `EstadoLista`
 
-Um único componente recebe `carregando`, `erro`, `vazio` e `onTentarNovamente` e é usado em **todas** as listagens (painel, inventário, histórico, empréstimos, locais e usuários). Assim, o RNF29 é garantido pela estrutura, não pela memória de quem escreve cada tela.
+Um único componente recebe `carregando`, `erro`, `vazio` e `onTentarNovamente` e é usado em **todas** as listagens (painel, inventário, histórico, empréstimos, locais, usuários e relatório). Assim, o RNF29 é garantido pela estrutura, não pela memória de quem escreve cada tela.
 
 ### O que muda entre as entregas
 
@@ -98,7 +101,7 @@ Um único componente recebe `carregando`, `erro`, `vazio` e `onTentarNovamente` 
 
 - **Ganho:** A troca do banco na Entrega 3 fica restrita a `data/` e `context/`. Isso já se confirmou em 30/10, quando o SQLite foi trocado pelo arquivo JSON ([ADR-002](ADR%20002%20—%20Persistencia%20local%20remota.md)) sem alterar a lógica de telas, hooks ou serviços.
 - **Ganho:** A troca do Firebase pelo Supabase, decidida em 28/11 ([ADR-009](ADR%20009%20—%20Banco%20de%20dados%20relacional.md)), também fica restrita a `data/`, `services/authService.js` e `context/`, porque as telas nunca souberam qual banco existia por baixo.
-- **Ganho:** As regras de negócio ficam em `services/`, que pode ser testado com Jest sem abrir o app (RNF27).
+- **Ganho:** As regras de negócio ficam em `services/`, que pode ser testado sem abrir o app, trocando os repositórios por versões simuladas.
 - **Ganho:** Estados de carregamento, vazio e erro ficam padronizados em todas as listagens.
 - **Ganho:** A organização é simples de explicar: "a tela pede ao hook, o hook ao serviço, o serviço ao repositório".
 - **Custo:** Uma funcionalidade simples passa por quatro arquivos. Aceitamos esse custo pela previsibilidade.

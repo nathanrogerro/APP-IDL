@@ -1,9 +1,9 @@
 -- LabSto — Inventário do Laboratório
 -- 06-contas-de-teste.sql: cria as 3 contas de teste, uma de cada perfil (README, "Contas de teste").
 --
---   Administrador  admin@labsto.dev      LabSto@Admin1
---   Técnico        tecnico@labsto.dev    LabSto@Tecnico1
---   Estudante      estudante@labsto.dev  LabSto@Estudante1
+--   Administrador  admin@labsto.dev      abc12345
+--   Técnico        tecnico@labsto.dev    abc12345
+--   Estudante      estudante@labsto.dev  abc12345
 --
 -- Executar no SQL Editor do Supabase, depois de 01 a 04 (e de 05-resetar.sql, se for o caso).
 -- Pode ser executado de novo: conta que já existe tem a senha e o perfil restaurados.
@@ -26,9 +26,9 @@ declare
 begin
   for conta in
     select * from (values
-      ('admin@labsto.dev',     'LabSto@Admin1',     'Profa. Helena Martins', 'admin'),
-      ('tecnico@labsto.dev',   'LabSto@Tecnico1',   'João Pereira',          'tecnico'),
-      ('estudante@labsto.dev', 'LabSto@Estudante1', 'Ana Souza',             'estudante')
+      ('admin@labsto.dev',     'abc12345', 'Profa. Helena Martins', 'admin'),
+      ('tecnico@labsto.dev',   'abc12345', 'João Pereira',          'tecnico'),
+      ('estudante@labsto.dev', 'abc12345', 'Ana Souza',             'estudante')
     ) as c (email, senha, nome, perfil)
   loop
     select id into v_id from auth.users where email = conta.email;

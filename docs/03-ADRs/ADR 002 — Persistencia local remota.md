@@ -40,10 +40,10 @@ No contexto de um aplicativo React Native executado no Expo Go e limitado a plan
 
 ### Como o arquivo funciona
 
-- O arquivo tem uma lista para cada tabela da [ADR-001](ADR%20001%20—%20Modelagem%20de%20dados.md), já com os nomes resolvidos pelas visões do banco (nome do local no item, nome do item e do usuário no empréstimo). Além delas, guarda as `configuracoes` do aparelho (pares chave/valor), que não são sincronizadas.
+- O arquivo tem uma lista para cada tabela da [ADR-001](ADR%20001%20—%20Modelagem%20de%20dados.md), já com os nomes resolvidos pelas visões do banco (nome do local no item, nome do item e do usuário no empréstimo). Além delas, guarda as `configuracoes` do aparelho (pares chave/valor), que não são sincronizadas: a sessão, a marca da última sincronização de cada tabela e o cache da PubChem ([ADR-007](ADR%20007%20—%20API%20externa.md)).
 - A **sessão do Supabase Auth** também fica nas `configuracoes`: o app passa ao Supabase um adaptador próprio (`getItem`, `setItem`, `removeItem`) que grava nesse arquivo. O guia oficial do Supabase para Expo usa o `expo-sqlite` para isso, que não funciona no Expo Go 58 para Android.
 - Na abertura do app, o arquivo é lido uma vez e fica na memória. Cada alteração regrava o arquivo inteiro.
-- O campo `versao` controla o formato do arquivo, para aplicar alterações futuras sem apagar os dados do aparelho.
+- O campo `versao` controla o formato do arquivo. Quando o formato muda, o app adapta o arquivo ao abrir: na Entrega 3, a versão 2 apagou os dados de exemplo da Entrega 2, que passaram a vir do servidor, e manteve as configurações.
 - Ao **sair da conta**, as listas sincronizadas são apagadas do aparelho, para que a próxima pessoa a entrar não veja dados de uma sessão anterior.
 
 ### Fases de implementação

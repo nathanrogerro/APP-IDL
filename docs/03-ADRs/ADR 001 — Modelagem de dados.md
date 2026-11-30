@@ -38,12 +38,14 @@ erDiagram
     AUTH_USERS ||--|| USUARIOS : "mesma conta"
     USUARIOS ||--o{ EMPRESTIMOS : "retira"
     USUARIOS ||--o{ MOVIMENTACOES : "realiza"
+    USUARIOS ||--o{ ITENS : "cadastra"
+    USUARIOS ||--o{ EXTRACOES_IA : "usa a IA"
     LOCAIS   ||--o{ ITENS : "guarda"
     ITENS    ||--o{ EMPRESTIMOS : "é emprestado em"
     ITENS    ||--o{ MOVIMENTACOES : "tem histórico"
 ```
 
-`AUTH_USERS` é a tabela `auth.users`, criada e mantida pelo Supabase Auth: guarda o e-mail e a senha (em hash). As demais ficam no esquema `public`. As colunas, tipos e restrições completos estão em [Modelagem do banco de dados](../05-Modelagem-do-banco-de-dados.md) e no SQL em [`supabase/01-esquema.sql`](../../supabase/01-esquema.sql).
+`AUTH_USERS` é a tabela `auth.users`, criada e mantida pelo Supabase Auth: guarda o e-mail e a senha (em hash). As demais ficam no esquema `public`. Além das cinco tabelas do inventário, a tabela `extracoes_ia` registra as leituras de rótulo pela IA, só para o limite diário ([ADR-006](ADR%20006%20—%20Integração%20com%20a%20IA.md)). As colunas, tipos e restrições completos estão em [Modelagem do banco de dados](../05-Modelagem-do-banco-de-dados.md) e no SQL em [`supabase/01-esquema.sql`](../../supabase/01-esquema.sql).
 
 ### Tabelas
 

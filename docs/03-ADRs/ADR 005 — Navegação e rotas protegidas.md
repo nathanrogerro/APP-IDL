@@ -45,6 +45,7 @@ app/
     retirada/[itemId].js
     locais.js
     usuarios.js              (só Admin)
+    relatorio.js             Relatório do inventário (Admin e Técnico)
 ```
 
 O mapa completo de telas, rotas e requisitos está na [seção 9 do PRD](../01-PRD.md#9-telas-e-navegação).
@@ -57,7 +58,7 @@ O `_layout.js` do grupo `(app)` consulta o `AuthContext`:
 - sem usuário → `<Redirect href="/login" />`;
 - com usuário → renderiza as telas.
 
-Telas e ações restritas por perfil, conforme a [matriz de permissões](../01-PRD.md#matriz-de-permissões), fazem uma segunda verificação: `usuarios.js` só abre para o Administrador; `item/form.js` e `item/foto.js` só abrem para Administrador e Técnico; em `locais.js` e no detalhe do item, os botões de criar, editar e excluir não aparecem para o Estudante. A proteção real dos dados é feita pelas regras de acesso do banco (Row Level Security, RNF13, [`supabase/02-regras-de-acesso.sql`](../../supabase/02-regras-de-acesso.sql)); a navegação apenas evita mostrar telas que o usuário não pode usar.
+Telas e ações restritas por perfil, conforme a [matriz de permissões](../01-PRD.md#matriz-de-permissões), fazem uma segunda verificação: `usuarios.js` só abre para o Administrador; `item/form.js`, `item/foto.js` e `relatorio.js` só abrem para Administrador e Técnico; em `locais.js` e no detalhe do item, os botões de criar, editar e excluir não aparecem para o Estudante. A proteção real dos dados é feita pelas regras de acesso do banco (Row Level Security, RNF13, [`supabase/02-regras-de-acesso.sql`](../../supabase/02-regras-de-acesso.sql)); a navegação apenas evita mostrar telas que o usuário não pode usar.
 
 ### Passagem de parâmetros
 

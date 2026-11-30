@@ -92,7 +92,7 @@ Para reagentes, o app consulta a base pública **PubChem** e mostra fórmula, ma
 | ID | Requisito | Prioridade |
 |---|---|---|
 | RF07 | O sistema deve permitir **cadastrar item** com: tipo (reagente, vidraria, equipamento), nome, quantidade, unidade, local (RF12), fabricante, concentração, lote, número CAS, validade, estoque mínimo e observações. Obrigatórios: tipo, nome, quantidade, unidade e local; validade é obrigatória para reagentes. | Alta |
-| RF08 | O sistema deve permitir **tirar foto do rótulo** e enviar à LLM para extrair nome, concentração, fabricante, lote, número CAS e validade. A foto é usada só na extração e **não é armazenada**. A chamada passa por um servidor intermediário que guarda a chave da LLM ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)). | Alta |
+| RF08 | O sistema deve permitir **tirar foto do rótulo** e enviar à LLM para extrair nome, concentração, fabricante, lote, número CAS e validade. A foto é usada só na extração e **não é armazenada**. A chamada passa por um servidor intermediário (Edge Function do Supabase) que guarda a chave da LLM ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)). | Alta |
 | RF09 | Campos preenchidos pela IA devem aparecer **destacados como sugestão** e só são salvos após confirmação do usuário. | Alta |
 | RF10 | ~~Ler código de barras~~ — **removido na revisão do PRD** (ver [histórico](#11-histórico-de-revisões)). | — |
 | RF11 | O sistema deve permitir **editar** e **excluir** itens. A exclusão é **lógica** (o item é arquivado e some das listas, mas o histórico é preservado). Um item com empréstimo em aberto não pode ser excluído até a devolução. | Alta |
@@ -160,7 +160,7 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 |---|---|---|
 | RNF06 | A IA deve acertar **≥ 80%** dos campos extraídos em um conjunto de **20 rótulos reais** fotografados no laboratório. | Planilha de conferência campo a campo |
 | RNF07 | **100%** dos campos sugeridos pela IA devem exigir confirmação antes de salvar (0 gravações automáticas). | Revisão de código + teste manual |
-| RNF08 | Imagens enviadas à IA devem ser comprimidas para **≤ 500 KB** (lado maior ≤ 1.600 px). | Log do tamanho antes do envio |
+| RNF08 | Imagens enviadas à IA devem ser recortadas na moldura da câmera e comprimidas para **≤ 500 KB** (lado maior ≤ 1.600 px, JPEG). | Log do tamanho antes do envio |
 
 ### Segurança e privacidade
 
@@ -169,7 +169,7 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 | RNF09 | Senhas com mínimo de **8 caracteres**, incluindo **1 número** e **1 letra**, validadas no formulário antes do envio. |
 | RNF10 | **0 senhas** gravadas nas tabelas do app ou no aparelho: autenticação e hash ficam 100% no Supabase Auth. |
 | RNF11 | A **sessão persiste** entre aberturas do app até o usuário fazer logout. Telas privadas são inacessíveis sem sessão ([ADR-005](03-ADRs/ADR%20005%20—%20Navegação%20e%20rotas%20protegidas.md)). |
-| RNF12 | **100%** do tráfego via **HTTPS** (Supabase, servidor da IA e PubChem). |
+| RNF12 | **100%** do tráfego via **HTTPS** (Supabase, função da IA e PubChem). |
 | RNF13 | **100%** das tabelas do banco com **Row Level Security** ativada e regras que aplicam a matriz de permissões ([regras de acesso](../supabase/02-regras-de-acesso.sql)); **0 regras** que liberem leitura ou gravação para visitantes sem login. |
 | RNF14 | Código de recuperação de senha expira em **1 h**. |
 | RNF15 | **0 chaves de API** versionadas no repositório e **0 chaves secretas embutidas no app**: a chave da LLM existe apenas nos Secrets das Edge Functions do Supabase ([ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)). O endereço do projeto Supabase e a sua **chave publicável** vão no app por exigência do próprio Supabase e não são segredo: só identificam o projeto, e o acesso aos dados é controlado pelas regras de acesso do banco (RNF13). A **chave secreta** do Supabase nunca vai para o app e não é usada pela função da IA. |
@@ -184,7 +184,7 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 | RNF32 | Falha ou indisponibilidade da **IA** ou da **PubChem** não pode impedir nenhum fluxo principal: o cadastro manual e o detalhe do item continuam funcionando. |
 | RNF18 | Operar dentro do **plano gratuito do Supabase** (banco de até **500 MB**), com o projeto mantido ativo: o plano gratuito pausa projetos sem uso por **7 dias**, e a equipe confere o projeto antes de cada apresentação. |
 | RNF19 | **0 bytes** gravados em armazenamento de arquivos (Supabase Storage); a foto do rótulo nunca é armazenada. |
-| RNF20 | O histórico de movimentação é **imutável**: nenhuma tela permite editar ou apagar entradas, e um gatilho do banco recusa `UPDATE` e `DELETE` na tabela, até para o dono do banco. |
+| RNF20 | O histórico de movimentação é **imutável**: nenhuma tela permite editar ou apagar entradas, e um gatilho do banco recusa `UPDATE` e `DELETE` na tabela, até para o dono do banco. A única exceção é o script de reset (`supabase/05-resetar.sql`), executado só pelo painel, que apaga todos os dados de uma vez para recomeçar uma demonstração. |
 | RNF21 | Alerta padrão de vencimento **30 dias** antes, configurável entre **7 e 180 dias**. |
 
 ### Compatibilidade e usabilidade
@@ -241,7 +241,7 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 - [ ] **Dado** que a IA não conseguiu ler um campo, **quando** a resposta chega, **então** o campo fica vazio (nunca inventado) e sinalizado.
 - [ ] **Dado** falha, resposta fora do formato esperado ou demora, **quando** ocorre, **então** posso seguir com cadastro manual sem tirar a foto de novo.
 - [ ] **Dado** que neguei a permissão de câmera, **quando** abro o cadastro por foto, **então** vejo a explicação e a opção de cadastro manual.
-- [ ] **Dado** item salvo, **quando** abro o histórico, **então** consta "cadastrado (sugestão IA confirmada)" com meu nome e data/hora.
+- [ ] **Dado** item salvo, **quando** abro o histórico, **então** consta "Cadastro" com a observação "cadastro por foto do rótulo (sugestão da IA confirmada)", meu nome e data/hora.
 
 ---
 
@@ -317,7 +317,7 @@ Todos os requisitos abaixo são **verificáveis** com os recursos do grupo (celu
 
 ---
 
-### US11 — Exportar inventário
+### US11 — Relatório do inventário
 **Como** professor, **quero** ver e compartilhar o relatório do inventário **para** enviá-lo à coordenação ou guardar a situação de uma data.
 
 **Critérios de aceite**
@@ -447,6 +447,7 @@ Revisão feita ao implementar os últimos requisitos da Entrega 3.
 | RNF17 | O backup deixou de ser "a exportação em CSV" | O RF25 mudou para PDF; os dados ficam no Supabase |
 | RNF27 | Jest → teste automatizado das regras no banco (`supabase/teste-regras.mjs`) | Com o banco relacional, as regras de saldo, empréstimo e acesso passaram a ser garantidas pelo banco, e o teste delas roda num PostgreSQL real. A US07 (alerta de validade) é calculada no app e foi testada durante o desenvolvimento, fora do repositório |
 | Mapa de telas | Nova tela 11, Relatório do inventário | RF25 |
+| RNF06, RNF26 | Ficam como metas **não medidas** nesta disciplina | A medição com 20 rótulos e o teste com 5 técnicos exigem uso real no laboratório, fora do prazo do semestre |
 
 ### Revisão de 30/10 — implementação das telas
 

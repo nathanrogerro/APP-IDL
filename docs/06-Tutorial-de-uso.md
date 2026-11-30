@@ -44,6 +44,8 @@ Toda conta nova começa como **Estudante**. O Administrador muda o perfil depois
 
 **O que você precisa.** Celular com o app **Expo Go** e o LabSto aberto nele (o README explica como), e internet para entrar e para gravar dados.
 
+**Contas de teste.** Para conhecer o app sem criar conta, use as contas de teste de Administrador, Técnico e Estudante listadas no [README](../README.md#contas-de-acesso). Elas já vêm com locais, itens, empréstimos e histórico de exemplo.
+
 ---
 
 ## 2. Entrar, criar conta e recuperar a senha
