@@ -54,9 +54,9 @@ Outra opção, sem túnel: ligue o roteador (hotspot) do celular, conecte o comp
 
 | Perfil | E-mail | Senha |
 |---|---|---|
-| Administrador | `admin@labsto.dev` | `LabSto@Admin1` |
-| Técnico | `tecnico@labsto.dev` | `LabSto@Tecnico1` |
-| Estudante | `estudante@labsto.dev` | `LabSto@Estudante1` |
+| Administrador | `admin@labsto.dev` | `abc12345` |
+| Técnico | `tecnico@labsto.dev` | `abc12345` |
+| Estudante | `estudante@labsto.dev` | `abc12345` |
 
 São contas só para teste e avaliação, com e-mails que não existem (a recuperação de senha não funciona para elas). Os dados de exemplo usam essas contas no histórico e nos empréstimos. Para testar a recuperação de senha, crie uma conta com um e-mail seu.
 
