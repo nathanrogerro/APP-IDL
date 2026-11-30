@@ -32,28 +32,39 @@ export class ErroDeArquivo extends Error {
 }
 
 // Gera o PDF e devolve o endereço do arquivo, já com o nome pedido (ex.: LabSto-inventario.pdf).
+//
+// No Expo Go, o expo-print grava o PDF numa pasta do próprio Expo Go que o app não tem
+// permissão de ler ("Missing 'READ' permission"), e o menu de compartilhar recusa o arquivo.
+// Por isso o PDF vem em base64 e é gravado de novo na pasta de cache do app, com o nome certo.
 export async function gerarPdf(html, nomeDoArquivo) {
   const Print = carregarPrint();
   if (!Print) throw new ErroDeArquivo('Este aparelho não consegue gerar PDF.');
   // A4 em pontos (72 por polegada): 595 x 842.
-  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
-  return renomear(uri, nomeDoArquivo);
+  const { uri, base64 } = await Print.printToFileAsync({ html, width: 595, height: 842, base64: true });
+  if (!base64) return uri;
+  return gravarNoCache(base64, nomeDoArquivo);
 }
 
-// O expo-print cria o arquivo com um nome aleatório; com o nome certo, quem recebe o PDF
-// sabe do que se trata. Se não der para renomear, segue com o nome original.
-// No SDK 58, `move` é assíncrono (devolve uma Promise): precisa de `await`, senão a falha
-// escapa do try/catch e o compartilhamento recebe um arquivo que ainda não existe.
-async function renomear(uri, nomeDoArquivo) {
+// Grava o PDF (base64) na pasta de cache do app. Tenta a API nova do expo-file-system e,
+// se ela não existir, a antiga, como no banco local (data/armazenamento.js).
+async function gravarNoCache(base64, nomeDoArquivo) {
   try {
     const { File, Paths } = require('expo-file-system');
-    const origem = new File(uri);
-    const destino = new File(Paths.cache, nomeDoArquivo);
-    await origem.move(destino, { overwrite: true });
-    return destino.exists ? destino.uri : origem.uri;
+    const arquivo = new File(Paths.cache, nomeDoArquivo);
+    arquivo.create({ overwrite: true });
+    await arquivo.write(base64, { encoding: 'base64' });
+    return arquivo.uri;
   } catch (erro) {
-    console.warn('Não foi possível renomear o PDF; segue com o nome original.', erro);
-    return uri;
+    console.warn('API nova do expo-file-system falhou ao gravar o PDF; tentando a antiga.', erro);
+  }
+  try {
+    const FileSystem = require('expo-file-system/legacy');
+    const caminho = `${FileSystem.cacheDirectory}${nomeDoArquivo}`;
+    await FileSystem.writeAsStringAsync(caminho, base64, { encoding: 'base64' });
+    return caminho;
+  } catch (erro) {
+    console.warn('Não foi possível gravar o PDF:', erro);
+    throw new ErroDeArquivo('Não foi possível salvar o PDF no aparelho.');
   }
 }
 
