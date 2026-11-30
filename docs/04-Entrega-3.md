@@ -29,7 +29,7 @@ Este documento organiza a Entrega 3: o que o enunciado pede, como o LabSto atend
 |---|---|---|---|
 | Aplicação final totalmente funcional | Todas as telas da Entrega 2, agora com dados no servidor | `app/` | **Pronto**: todas as telas ligadas ao Supabase, testadas no celular |
 | Conexão com o banco funcional, com configuração e variáveis de ambiente documentadas | PostgreSQL no Supabase; passo a passo e variáveis no README | `data/`, README, `.env.example` | **Pronto**: app ligado ao banco; `.env.example` e passo a passo no README |
-| Autenticação funcionando, telas privadas protegidas | Supabase Auth; o porteiro de rotas da Entrega 2 continua o mesmo | `services/authService.js`, `context/AuthContext.js`, `app/(app)/_layout.js` | **Pronto**: login, cadastro, sessão persistente e saída testados no celular; recuperação de senha pronta no app, falta configurar o SMTP do Brevo |
+| Autenticação funcionando, telas privadas protegidas | Supabase Auth; o porteiro de rotas da Entrega 2 continua o mesmo | `services/authService.js`, `context/AuthContext.js`, `app/(app)/_layout.js` | **Pronto**: login, cadastro, sessão persistente e saída testados no celular; recuperação de senha por código com o SMTP do Brevo, testada em 29/11 |
 | Regras de acesso aos dados | Row Level Security em todas as tabelas + funções que conferem o perfil | [`supabase/02-regras-de-acesso.sql`](../supabase/02-regras-de-acesso.sql), [`03-funcoes.sql`](../supabase/03-funcoes.sql) | **Pronto**, 22 casos testados |
 | Modelagem do banco (BD relacional) | Diagrama, tabelas, restrições, gatilhos e exemplo de dados | [Modelagem do banco de dados](05-Modelagem-do-banco-de-dados.md) | **Pronto** |
 | IA integrada ao fluxo, utilizável quando a API falha ou responde fora do formato | Foto do rótulo → Gemini → formulário com sugestões; qualquer falha leva ao cadastro manual | [`supabase/functions/extrair-rotulo`](../supabase/functions/extrair-rotulo/index.ts), `services/iaService.js`, `app/(app)/item/foto.js` e `form.js` | **Pronto**: leitura do rótulo testada no celular em 29/11 |
@@ -188,7 +188,7 @@ Feitos no celular, com o Expo Go, e não só no navegador (foi o celular que enc
 - [ ] Cadastro cria conta de Estudante e entra direto.
 - [ ] Senha errada mostra "E-mail ou senha inválidos".
 - [ ] Fechar e abrir o app mantém a sessão; sair leva ao login e limpa os dados do aparelho.
-- [ ] Recuperação: o código chega no e-mail e troca a senha.
+- [x] Recuperação: o código chega no e-mail e troca a senha (29/11).
 - [ ] Conta desativada pelo Administrador não entra.
 - [ ] Estudante não vê Usuários nem os botões de cadastro de itens e locais.
 
