@@ -44,7 +44,7 @@ Ao atualizar o projeto (`git pull`), rode `npm install` de novo e, na primeira v
 npx expo start --tunnel ngrok
 ```
 
-Esse modo não exige conta. Na primeira vez, o Expo pergunta se pode instalar o pacote `@expo/ngrok`, necessário para o túnel: responda `Y` (sim). Sem o `ngrok`, o `--tunnel` usa o túnel do próprio Expo, que exige login (`npx expo login`) numa conta Expo gratuita.
+Esse modo não exige conta. O pacote `@expo/ngrok`, necessário para o túnel, já vem nas dependências do projeto (`npm install`). Sem o `ngrok`, o `--tunnel` usa o túnel do próprio Expo, que exige login (`npx expo login`) numa conta Expo gratuita.
 
 Outra opção, sem túnel: ligue o roteador (hotspot) do celular, conecte o computador a essa rede e use o `npx expo start` normal.
 
