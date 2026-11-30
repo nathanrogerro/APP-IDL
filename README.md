@@ -50,7 +50,17 @@ Outra opção, sem túnel: ligue o roteador (hotspot) do celular, conecte o comp
 
 ### Contas de acesso
 
-O login é feito pelo **Supabase Auth**: crie a conta pela tela **Criar conta** do app (nome, e-mail e senha com 8 caracteres, pelo menos 1 letra e 1 número). Toda conta nova entra como **Estudante** ([ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md)); o primeiro Administrador é definido pelo SQL Editor do Supabase (veja [Configuração do banco de dados](#configuração-do-banco-de-dados-entrega-3)), e os demais perfis pela tela Usuários. Cada perfil vê o que a [matriz de permissões](docs/01-PRD.md#matriz-de-permissões) permite.
+**Contas de teste**, uma de cada perfil, criadas pelo script [`supabase/06-contas-de-teste.sql`](supabase/06-contas-de-teste.sql):
+
+| Perfil | E-mail | Senha |
+|---|---|---|
+| Administrador | `admin@labsto.dev` | `LabSto@Admin1` |
+| Técnico | `tecnico@labsto.dev` | `LabSto@Tecnico1` |
+| Estudante | `estudante@labsto.dev` | `LabSto@Estudante1` |
+
+São contas só para teste e avaliação, com e-mails que não existem (a recuperação de senha não funciona para elas). Os dados de exemplo usam essas contas no histórico e nos empréstimos. Para testar a recuperação de senha, crie uma conta com um e-mail seu.
+
+Também é possível criar uma conta pela tela **Criar conta** do app (nome, e-mail e senha com 8 caracteres, pelo menos 1 letra e 1 número). Toda conta nova entra como **Estudante** ([ADR-008](docs/03-ADRs/ADR%20008%20—%20Atribuição%20de%20perfis%20de%20usuário.md)); o primeiro Administrador é definido pelo SQL Editor do Supabase (veja [Configuração do banco de dados](#configuração-do-banco-de-dados-entrega-3)), e os demais perfis pela tela Usuários. Cada perfil vê o que a [matriz de permissões](docs/01-PRD.md#matriz-de-permissões) permite.
 
 ### Dados e sincronização
 
@@ -60,9 +70,7 @@ Para mostrar o estado de erro das listagens, ative **Perfil → Simular erro nas
 
 ### Variáveis de ambiente
 
-A **Entrega 2 não precisa de nenhuma variável de ambiente**.
-
-A partir da Entrega 3, o repositório terá um arquivo `.env.example`: copie-o para `.env` e preencha os valores. O arquivo `.env` está no `.gitignore` e **nunca** é versionado.
+Copie o arquivo `.env.example` para `.env` e preencha os valores. O arquivo `.env` está no `.gitignore` e **nunca** é versionado.
 
 | Variável | Onde | Para quê |
 |---|---|---|
@@ -76,7 +84,7 @@ A partir da Entrega 3, o repositório terá um arquivo `.env.example`: copie-o p
 O banco é um **PostgreSQL no Supabase** ([ADR-009](docs/03-ADRs/ADR%20009%20—%20Banco%20de%20dados%20relacional.md)), no plano gratuito. A modelagem completa está em [Modelagem do banco de dados](docs/05-Modelagem-do-banco-de-dados.md).
 
 1. Crie um projeto em [supabase.com](https://supabase.com) (plano gratuito).
-2. No **SQL Editor**, execute, nesta ordem, os arquivos da pasta [`supabase/`](supabase/): `01-esquema.sql`, `02-regras-de-acesso.sql`, `03-funcoes.sql` e `04-ia.sql`.
+2. No **SQL Editor**, execute, nesta ordem, os arquivos da pasta [`supabase/`](supabase/): `01-esquema.sql`, `02-regras-de-acesso.sql`, `03-funcoes.sql` e `04-ia.sql`. Para ter contas de teste e dados de exemplo, execute também `06-contas-de-teste.sql` e `07-dados-de-exemplo.sql` (veja [Contas de teste, dados de exemplo e reset](#contas-de-teste-dados-de-exemplo-e-reset)).
 3. Em **Authentication → Sign In / Providers → Email**:
    - desative **Confirm email** (a conta funciona logo após o cadastro);
    - em **Email OTP Expiration**, use `3600` segundos (código de recuperação válido por 1 hora, RNF14).
@@ -103,6 +111,22 @@ where id = (select id from auth.users where email = 'seu-email@exemplo.com');
 ```
 
 Os demais perfis são alterados pelo próprio app, na tela Usuários.
+
+#### Contas de teste, dados de exemplo e reset
+
+Scripts para executar no **SQL Editor** do Supabase, depois dos arquivos 01 a 04:
+
+| Script | O que faz |
+|---|---|
+| [`05-resetar.sql`](supabase/05-resetar.sql) | Apaga **todos** os dados (locais, itens, empréstimos, histórico) e **todas** as contas. Não tem volta. Para manter as contas, apague as duas linhas indicadas no arquivo antes de executar |
+| [`06-contas-de-teste.sql`](supabase/06-contas-de-teste.sql) | Cria as 3 contas de teste da tabela acima, já confirmadas e com o perfil certo. Pode ser executado de novo: restaura senha, perfil e conta ativa |
+| [`07-dados-de-exemplo.sql`](supabase/07-dados-de-exemplo.sql) | Cria 5 locais e 21 itens (10 reagentes, 6 vidrarias e 5 equipamentos), com 1 reagente vencido, 2 vencendo, 2 abaixo do mínimo, 1 empréstimo em dia, 1 atrasado, 1 devolvido e 1 consumo. As datas são calculadas a partir do dia em que o script roda. Exige as contas de teste e o inventário vazio |
+
+Para recomeçar do zero: `05` → `06` → `07`. Depois, no celular, toque em **Sair** e entre de novo, para o app apagar a cópia antiga dos dados.
+
+Se o login com uma conta de teste falhar ("Database error querying schema" ou senha inválida), crie a conta pelo painel em **Authentication → Users → Add user → Create new user**, com o mesmo e-mail e senha e **Auto Confirm User** marcado, e execute o `06` de novo para ajustar o nome e o perfil.
+
+**Excluir uma conta pelo painel:** em **Authentication → Users**, abra a conta e escolha **Delete user**. Só funciona para contas sem histórico: uma conta que já cadastrou, retirou ou devolveu algo aparece no histórico, que não pode ser apagado (RNF20), e o Supabase mostra "Database error deleting user". Nesse caso, **desative** a conta na tela Usuários do app (ela não entra mais, e o histórico continua) ou apague tudo com o `05-resetar.sql`.
 
 ### Configuração da IA (Entrega 3)
 

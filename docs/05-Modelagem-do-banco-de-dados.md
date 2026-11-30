@@ -10,6 +10,7 @@ O SQL está na pasta [`supabase/`](../supabase/) e deve ser executado nesta orde
 | [`02-regras-de-acesso.sql`](../supabase/02-regras-de-acesso.sql) | Regras de acesso (Row Level Security) e visões. É o equivalente ao arquivo de regras do Firestore |
 | [`03-funcoes.sql`](../supabase/03-funcoes.sql) | Funções chamadas pelo app para gravar (retirada, devolução, consumo, cadastro, edição e exclusão de itens) |
 | [`04-ia.sql`](../supabase/04-ia.sql) | Limite diário da leitura de rótulos pela IA (RNF31, [ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md)) |
+| [`05-resetar.sql`](../supabase/05-resetar.sql), [`06-contas-de-teste.sql`](../supabase/06-contas-de-teste.sql), [`07-dados-de-exemplo.sql`](../supabase/07-dados-de-exemplo.sql) | Manutenção e demonstração: apagar tudo, criar as contas de teste e preencher dados de exemplo ([README](../README.md#contas-de-teste-dados-de-exemplo-e-reset)) |
 | [`teste-regras.mjs`](../supabase/teste-regras.mjs) | 22 casos de teste executados num PostgreSQL real (veja [Como foi testado](#como-foi-testado)) |
 
 ---

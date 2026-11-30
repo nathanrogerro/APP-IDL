@@ -147,14 +147,13 @@ Para a apresentação: fazer uma leitura de teste minutos antes e ter dois rótu
 
 ## 7. Dados para a demonstração
 
-Com o login real, as contas de exemplo da Entrega 2 (`admin@labsto.dev` e outras, com qualquer senha) deixam de existir. Para a apresentação:
+**Feito em 29/11** com três scripts, executados no SQL Editor do Supabase ([README](../README.md#contas-de-teste-dados-de-exemplo-e-reset)):
 
-1. Criar três contas pelo próprio app (Administrador, Técnico e Estudante) com e-mails da equipe e senhas que atendam ao RNF09.
-2. Promover o Administrador pelo SQL Editor e o Técnico pela tela Usuários.
-3. Cadastrar, pelo app, alguns locais e itens, incluindo um reagente vencido, um vencendo e um abaixo do mínimo, e registrar uma retirada atrasada (a data prevista pode ser ajustada pelo SQL Editor, para o painel ter conteúdo).
-4. Anotar as contas num lugar fora do repositório.
+1. [`05-resetar.sql`](../supabase/05-resetar.sql): apaga todos os dados e todas as contas.
+2. [`06-contas-de-teste.sql`](../supabase/06-contas-de-teste.sql): cria as contas de teste de Administrador, Técnico e Estudante (e-mails `@labsto.dev`, senhas no README, para quem for avaliar).
+3. [`07-dados-de-exemplo.sql`](../supabase/07-dados-de-exemplo.sql): 5 locais e 21 itens, com vencido, vencendo, abaixo do mínimo, empréstimo em dia, atrasado e devolvido, com datas calculadas a partir do dia da execução.
 
-Se sobrar tempo, esses passos viram um arquivo `supabase/04-dados-de-exemplo.sql`.
+Os três foram testados em sequência num PostgreSQL com o esboço das tabelas do Supabase Auth. Antes da apresentação: `05` → `06` → `07`, e sair e entrar de novo no app.
 
 ---
 
