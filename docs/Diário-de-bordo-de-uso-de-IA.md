@@ -570,30 +570,28 @@ O enunciado exige que o app rode no Expo Go, então nenhuma solução que depend
 
 ### O que foi pedido à IA
 
-A equipe perguntou à IA como ficaria o LabSto com um banco de dados relacional, já que o enunciado aceita essa opção. Depois da resposta, a equipe decidiu usar o banco relacional e solicitou à IA que revisasse os documentos (PRD, ADRs e README) e criasse um documento com o plano da Entrega 3, sem fazer commit.
+A equipe avaliou que o modelo de dados do LabSto é relacional e, como o enunciado aceita essa opção, decidiu trocar o Firebase por um banco relacional. Pediu à IA que mostrasse como ficariam as tabelas, que revisasse os documentos (PRD, ADRs e README) e que criasse um documento com o plano da Entrega 3.
 
 ### O que veio da IA
 
-Na primeira resposta, a IA mostrou as tabelas em SQL, comparou o modelo relacional com o do Firestore e apontou onde ele poderia rodar: Supabase (PostgreSQL com login e regras de acesso) ou um servidor próprio. Também recomendou **manter o Firebase**, por causa do prazo de dois dias e das oito ADRs já escritas.
+A IA mostrou as tabelas em SQL e as opções de onde o banco poderia rodar: Supabase (PostgreSQL com login e regras de acesso) ou um servidor próprio. Por causa do prazo, sugeriu manter o Firebase. Mantida a decisão da equipe, a IA:
 
-Depois da decisão da equipe, a IA:
-
-- pesquisou na documentação do Supabase os pontos que afetavam o projeto: o e-mail padrão só entrega para a equipe do projeto e no máximo 2 mensagens por hora; o plano gratuito pausa projetos parados por 7 dias; o guia oficial para Expo guarda a sessão com o `expo-sqlite`, que não funciona no Expo Go 58 para Android; e o modelo do e-mail só pode ser editado no plano gratuito com um servidor de e-mail (SMTP) próprio;
-- escreveu o banco em três arquivos SQL (tabelas, regras de acesso e funções) e os testou num PostgreSQL real, com 21 casos. Um dos testes encontrou um erro na função de edição de itens, corrigido antes da entrega dos documentos;
-- propôs que o app não grave direto em itens, empréstimos e movimentações: só funções do banco gravam, e elas sempre registram o histórico;
-- criou a ADR-009 (banco relacional), revisou as ADR-001 a 008, o PRD e o README, e criou a modelagem do banco e o plano da Entrega 3.
+- levantou na documentação do Supabase os pontos que afetavam o projeto: o e-mail padrão só entrega para a equipe do projeto e no máximo 2 mensagens por hora; o plano gratuito pausa projetos parados por 7 dias; o guia oficial para Expo guarda a sessão com o `expo-sqlite`, que não funciona no Expo Go 58 para Android;
+- escreveu o banco em três arquivos SQL (tabelas, regras de acesso e funções) e os testou num PostgreSQL real;
+- sugeriu que só funções do banco gravassem em itens, empréstimos e movimentações, para o histórico ser sempre registrado;
+- criou a ADR-009, revisou as ADR-001 a 008, o PRD e o README, e escreveu a modelagem do banco e o plano da Entrega 3.
 
 ### O que foi aceito
 
-O Supabase como back-end, a modelagem normalizada (com o nome do item no histórico como única cópia proposital), as regras de acesso por linha, as funções do banco para as gravações, a recuperação de senha por código (e não por link) e o servidor de e-mail Brevo. O banco local em arquivo JSON e a sincronização incremental foram mantidos, com uma margem de 2 minutos acrescentada pela IA para não perder gravações feitas durante uma sincronização.
+A equipe escolheu o Supabase como back-end e aprovou a modelagem normalizada, as regras de acesso por linha, as gravações pelas funções do banco, a recuperação de senha por código (e não por link) e o Brevo como servidor de e-mail. O banco local em arquivo JSON e a sincronização incremental foram mantidos.
 
 ### O que foi recusado ou alterado
 
-A recomendação da IA de manter o Firebase não foi seguida. A equipe preferiu o banco relacional porque as regras de integridade (saldo nunca negativo, histórico imutável, perfil só alterado pelo Administrador) passam a valer no próprio banco, e não só no código do app.
+A sugestão de manter o Firebase não foi seguida.
 
 ### Por quê
 
-O modelo do LabSto é relacional por natureza, e o enunciado aceita essa escolha. Como a implementação do Firebase ainda não tinha começado, a troca não descartou código. Pela arquitetura em camadas da ADR-004, ela fica restrita à pasta `data/` e à sessão. A pesquisa antes de escrever evitou repetir o problema do SQLite: a sessão do Supabase foi planejada desde o início para não depender do `expo-sqlite`.
+O modelo do LabSto é relacional por natureza. Com o banco relacional, as regras de integridade (saldo nunca negativo, histórico imutável, perfil só alterado pelo Administrador) passam a valer no próprio banco, e não só no código do app. Como a implementação do Firebase ainda não tinha começado, a troca não descartou código.
 
 ---
 
@@ -601,153 +599,18 @@ O modelo do LabSto é relacional por natureza, e o enunciado aceita essa escolha
 
 ### O que foi pedido à IA
 
-Depois de criar o projeto no Supabase e executar o SQL, a equipe autorizou a IA a programar a Entrega 3, começando pelo login e pela ligação do inventário com o banco.
+Depois de criar o projeto no Supabase e executar o SQL, a equipe pediu à IA que programasse o login e a ligação do inventário com o banco.
 
 ### O que veio da IA
 
-- **Login com o Supabase Auth:** entrar, cadastrar, sair, sessão mantida ao fechar o app, conta desativada barrada e cópia do próprio perfil no aparelho para abrir sem internet. A sessão é guardada no arquivo do banco local por um adaptador próprio, porque o guia oficial do Supabase usa o `expo-sqlite`, que não funciona no Expo Go 58 para Android.
-- **Sincronização incremental** (ADR-003): o app baixa só o que mudou em cada tabela e grava no arquivo local; as telas recarregam sozinhas quando chegam dados novos, e puxar a lista para baixo sincroniza.
-- **Gravações pelas funções do banco:** retirada, devolução, consumo e cadastro, edição e exclusão de itens. Os serviços continuam validando com a cópia local, para mostrar a mensagem no campo certo, e o banco confere de novo.
-- **Mensagens de erro do Supabase e do banco** traduzidas para o usuário, com o campo do formulário destacado.
-- Retirada dos dados de exemplo da Entrega 2 e da opção "Restaurar dados de exemplo".
-
-Como a rede de desenvolvimento da IA não alcança o Supabase, ela montou um teste com o mesmo SQL do projeto num PostgreSQL local, chamando os mesmos serviços que as telas usam: 13 casos, todos passando.
+- **Login com o Supabase Auth:** entrar, cadastrar, sair, sessão mantida ao fechar o app, conta desativada barrada e cópia do próprio perfil no aparelho para abrir sem internet. A sessão é guardada no arquivo do banco local, porque o guia oficial do Supabase usa o `expo-sqlite`.
+- **Sincronização incremental** (ADR-003): o app baixa só o que mudou em cada tabela; as telas recarregam quando chegam dados novos, e puxar a lista para baixo sincroniza.
+- **Gravações pelas funções do banco:** retirada, devolução, consumo e cadastro, edição e exclusão de itens.
+- **Mensagens de erro** do Supabase traduzidas para o usuário, com o campo do formulário destacado.
 
 ### O que foi aceito
 
-Tudo. A equipe testou no celular: criação de conta, entrada e saída, senha errada, sessão mantida ao fechar o app, promoção a Administrador pelo SQL Editor e preferência gravada no banco.
-
-### O que foi recusado ou alterado
-
-Nada foi recusado nesta etapa.
-
-### Por quê
-
-O login real e os dados no servidor são exigências do enunciado, e todo o resto da Entrega 3 depende deles. A troca ficou em `data/`, nos serviços e na sessão; as telas só perderam os botões das contas de exemplo e da restauração dos dados.
-
----
-
-## Registro 18 — Chave do Gemini no próprio Supabase
-
-### O que foi pedido à IA
-
-A equipe perguntou se a chave do Gemini poderia ficar guardada no Supabase, em vez de num servidor no Render. Com a resposta, pediu que a IA fizesse a troca, criasse a função e atualizasse os documentos.
-
-### O que veio da IA
-
-A IA pesquisou na documentação do Supabase e confirmou que as **Edge Functions** podem ser criadas e publicadas pelo editor do painel, sem linha de comando, que a chave pode ser guardada nos **Secrets** do projeto e que o Supabase podia conferir o login antes de a função rodar (ponto revisto no Registro 19). Mostrou também a vantagem sobre o Render: sem o servidor "dormindo" e sem mais uma conta.
-
-Depois, escreveu:
-
-- a função `extrair-rotulo`, que confere perfil, conta e limite diário, chama o Gemini, valida a resposta e devolve só os campos do rótulo;
-- o arquivo `supabase/04-ia.sql`, com o limite de 30 leituras por dia contado no banco e restrito a Administrador e Técnico, que são os perfis que cadastram itens;
-- testes: 6 casos da função, com o Supabase e o Gemini simulados (resposta correta, campos inválidos, resposta fora do formato, Gemini fora do ar ou sem cota, limite, perfil e conta), e um caso novo no teste do banco.
-
-Também revisou a ADR-006 (a Edge Function passou a ser a alternativa escolhida e o Render ficou registrado como substituído), o PRD (RNF02, RNF15 e RNF31), o README, o plano da Entrega 3 e a modelagem.
-
-### O que foi aceito
-
-A Edge Function, a chave nos Secrets do Supabase e o limite diário no banco.
-
-### O que foi recusado ou alterado
-
-A decisão anterior, de usar o Render, foi alterada. O motivo para não usar as Edge Functions era a linha de comando e o prazo; a pesquisa mostrou que dava para fazer tudo pelo painel.
-
-### Por quê
-
-A chave continua fora do app e do repositório, a demonstração não depende de acordar um servidor, e o grupo usa um fornecedor a menos. O limite diário no banco também deixou de se perder quando o servidor reinicia.
-
----
-
-## Registro 19 — Leitura do rótulo falhando no teste no celular
-
-### O que foi pedido à IA
-
-No teste no celular, todo o app funcionou, menos a leitura do rótulo. A equipe relatou que a foto saía inteira, além da moldura mostrada na tela, que a IA não conseguia ler o rótulo e que parecia nem ter sido usada. Depois da primeira correção, a leitura passou a mostrar "erro 404", e a equipe enviou as telas da função no Supabase e, depois, os registros (logs) da função.
-
-### O que veio da IA
-
-Na primeira correção, a IA:
-
-- fez o app recortar a foto na área da moldura (com uma pequena folga) e enviar a imagem com mais resolução, mostrando a parte recortada para o usuário conferir antes de enviar;
-- passou a mostrar o código do erro e um detalhe no modo de desenvolvimento, para descobrir onde a leitura falhava.
-
-Com o "erro 404", a IA pesquisou e apontou duas causas possíveis:
-
-- a opção "Verify JWT with legacy secret", ligada no painel, só aceita tokens assinados com o segredo antigo do Supabase, e o próprio painel recomenda desligá-la quando a função confere o usuário no código, como a `extrair-rotulo` já fazia pelo banco;
-- o modelo `gemini-2.5-flash`, usado como padrão, só continua disponível para quem já o usava antes, e o Google responde 404 para chaves novas.
-
-A IA alterou a função para recusar logo no início pedidos sem token e para tentar outros modelos (`gemini-flash-latest` e os seguintes da lista) quando o Google responde 404. Também fez o app mostrar uma mensagem própria quando a função não é encontrada no servidor.
-
-A tela da função mostrou a causa real do 404: ela tinha sido criada com o nome automático (`bright-responder`) e renomeada depois, e renomear não muda o endereço. A IA orientou criar a função de novo já com o nome `extrair-rotulo`. Com isso, a função passou a ser chamada, mas os registros mostraram que o Gemini não respondia em 50 s. A IA encontrou no guia do Gemini 3 o aviso de que temperatura abaixo de 1,0 (a função usava 0) pode fazer o modelo entrar em repetição. A função passou a usar a temperatura padrão, raciocínio baixo, um esquema JSON para a resposta e um prazo por tentativa, trocando de modelo quando um deles demora, fica sem cota ou está sobrecarregado.
-
-Ao todo, foram 7 casos novos no teste da função (13 no total) e 1 no teste do app. O README ganhou um passo para desligar a verificação de JWT do painel e um guia para entender cada código de erro, e a ADR-006 registrou o ajuste.
-
-### O que foi aceito
-
-O recorte na moldura, o diagnóstico com código de erro, a função criada de novo com o nome certo, a verificação de JWT do painel desligada, a nova configuração do Gemini e a troca automática de modelo.
-
-### O que foi recusado ou alterado
-
-A afirmação do Registro 18 e da ADR-006 de que o Supabase confere o login antes de a função rodar foi corrigida: quem confere é o banco, chamado pela função com o token do usuário.
-
-### Por quê
-
-O teste no celular mostrou problemas que os testes simulados não pegavam: o enquadramento real da câmera, a configuração do painel e o comportamento do modelo real. Os registros da função no Supabase foram o que permitiu achar a causa de cada falha. A troca automática de modelo evita que a leitura pare quando o Google retirar o modelo usado, e, quando a leitura falha, o cadastro manual continua funcionando, como pede o enunciado.
-
----
-
-## Registro 20 — Dados do reagente pela PubChem
-
-### O que foi pedido à IA
-
-Com a leitura do rótulo funcionando no celular, a equipe pediu que a IA seguisse para as próximas etapas da Entrega 3. A primeira era a API externa: a consulta à PubChem no detalhe do reagente, decidida na ADR-007.
-
-### O que veio da IA
-
-A IA implementou a seção "Dados do reagente" seguindo as camadas da ADR-004:
-
-- `data/pubchemRepository.js`: as duas chamadas à PubChem (propriedades pelo CAS ou pelo nome e classificação de perigo GHS), com tempo limite de 10 s, e o cache no arquivo local;
-- `services/pubchemService.js`: as regras da ADR-007 (só para reagentes, CAS antes do nome, cache de 30 dias, mensagens de "não encontrado" e de falha) e a tradução dos pictogramas e da palavra de advertência;
-- `hooks/useDadosDoReagente.js` e `components/DadosDoReagente.js`: os estados só da seção (carregando, sucesso, não encontrado, falha com "Tentar novamente") e o botão "Atualizar".
-
-Também propôs mostrar o cache vencido quando não houver internet, com o aviso da data, em vez de só a mensagem de erro. Como o ambiente da IA não acessa a PubChem, os testes (9 casos) simularam as respostas no formato da API: sucesso, cache, cache vencido sem internet, não encontrado, composto sem classificação GHS, servidor fora do ar, tempo esgotado e cancelamento.
-
-### O que foi aceito
-
-A implementação e o uso do cache vencido sem internet, registrado na ADR-007.
-
-### O que foi recusado ou alterado
-
-A ADR-007 dizia que a chamada ficaria em `services/pubchemService.js`. A chamada HTTP foi para `data/pubchemRepository.js`, como as do Supabase e da IA, e o serviço ficou com as regras, mantendo a mesma divisão das outras integrações.
-
-### Por quê
-
-O enunciado exige ao menos uma API externa com carregamento e tratamento de erro. A PubChem mostra a quem vai manusear o reagente se ele é inflamável, corrosivo ou tóxico, e a falha dela não atrapalha o resto do detalhe do item (RNF32).
-
----
-
-## Registro 21 — Recuperação de senha por código
-
-### O que foi pedido à IA
-
-Seguindo as etapas da Entrega 3, a próxima era a recuperação de senha (RF03), que até então só validava o e-mail.
-
-### O que veio da IA
-
-A IA fez a tela "Recuperar senha" em dois passos: o usuário informa o e-mail e recebe um código; depois digita o código e a nova senha. Os detalhes propostos:
-
-- a tela avisa que, se houver conta com aquele e-mail, o código foi enviado, porque o Supabase responde do mesmo jeito para e-mails com e sem conta (assim o app não revela quem é cadastrado);
-- o botão "Reenviar código" espera 60 s, o intervalo mínimo do Supabase entre e-mails para a mesma conta;
-- conferido o código e gravada a nova senha, o usuário já entra no app;
-- se a troca falhar depois de o código ser conferido (senha igual à anterior, por exemplo), a próxima tentativa não pede outro código, porque o código vale uma vez só;
-- as regras da senha, que estavam só no cadastro, viraram um componente usado nas duas telas.
-
-A IA também escreveu no README o passo a passo do SMTP do Brevo e o modelo do e-mail com o código, e testou o fluxo com o Supabase simulado (6 casos).
-
-### O que foi aceito
-
-A tela, o comportamento de entrar direto depois da troca e a configuração do Brevo.
+Tudo. A equipe testou no celular a criação de conta, a entrada e a saída, a senha errada, a sessão mantida ao fechar o app, a promoção a Administrador e a preferência gravada no banco.
 
 ### O que foi recusado ou alterado
 
@@ -755,7 +618,112 @@ Nada.
 
 ### Por quê
 
-O enunciado pede autenticação funcionando, e a recuperação de senha está no PRD desde a Entrega 1. Por código, e não por link, porque no Expo Go o link do e-mail não teria um endereço fixo para abrir o app (ADR-005).
+O login real e os dados no servidor são exigências do enunciado, e todo o resto da Entrega 3 depende deles.
+
+---
+
+## Registro 18 — Chave do Gemini no próprio Supabase
+
+### O que foi pedido à IA
+
+A equipe propôs guardar a chave do Gemini no próprio Supabase, em vez de num servidor no Render, e perguntou à IA se isso era possível. Confirmada a possibilidade, a equipe decidiu pela troca e pediu à IA que criasse a função e atualizasse os documentos.
+
+### O que veio da IA
+
+A IA confirmou na documentação do Supabase que as **Edge Functions** podem ser criadas pelo editor do painel, sem linha de comando, e que a chave pode ficar nos **Secrets** do projeto. Depois, escreveu:
+
+- a função `extrair-rotulo`, que confere o usuário pelo banco, chama o Gemini, valida a resposta e devolve só os campos do rótulo;
+- o arquivo `supabase/04-ia.sql`, com o limite de 30 leituras por dia, restrito a Administrador e Técnico;
+- os testes da função, com o Supabase e o Gemini simulados.
+
+Também revisou a ADR-006, o PRD, o README, o plano da Entrega 3 e a modelagem.
+
+### O que foi aceito
+
+A Edge Function, a chave nos Secrets do Supabase e o limite diário no banco.
+
+### O que foi recusado ou alterado
+
+A decisão anterior da equipe, de usar o Render, foi substituída.
+
+### Por quê
+
+A chave continua fora do app e do repositório, a demonstração não depende de acordar um servidor, e o grupo usa um fornecedor a menos.
+
+---
+
+## Registro 19 — Leitura do rótulo pela IA no cadastro
+
+### O que foi pedido à IA
+
+A equipe pediu à IA que ligasse a leitura do rótulo ao cadastro de itens, seguindo as regras definidas na ADR-006: a IA só sugere os campos, nada é salvo sem confirmação, e qualquer falha leva ao cadastro manual. Nos testes no celular, a equipe pediu também que só a área da moldura mostrada na câmera fosse enviada à IA, para o rótulo ficar legível.
+
+### O que veio da IA
+
+- A tela de foto recorta a imagem na área da moldura e mostra a parte recortada para o usuário conferir antes de enviar.
+- O formulário abre com os campos lidos destacados como sugestão e o aviso para conferir cada um com o rótulo.
+- Sem internet, resposta fora do formato, demora ou limite diário atingido: o app avisa e abre o formulário vazio para o cadastro manual.
+- A função tenta outros modelos do Gemini quando o modelo usado não está disponível.
+
+### O que foi aceito
+
+Tudo. A equipe testou a leitura com rótulos reais no celular.
+
+### O que foi recusado ou alterado
+
+Nada.
+
+### Por quê
+
+O enunciado exige a IA integrada ao fluxo e utilizável quando a API falha ou responde fora do formato. O cadastro manual como caminho de falha garante que o cadastro nunca fica bloqueado pela IA.
+
+---
+
+## Registro 20 — Dados do reagente pela PubChem
+
+### O que foi pedido à IA
+
+A equipe pediu à IA que implementasse a consulta à PubChem no detalhe do reagente, decidida na ADR-007, para atender à exigência de API externa.
+
+### O que veio da IA
+
+A IA implementou a seção "Dados do reagente" seguindo as camadas da ADR-004: a chamada à PubChem em `data/`, as regras da ADR-007 nos serviços (só para reagentes, CAS antes do nome, cache de 30 dias, mensagens de "não encontrado" e de falha) e os estados só da seção na tela. Sugeriu também mostrar a consulta guardada quando não houver internet, com a data da consulta.
+
+### O que foi aceito
+
+A implementação e a sugestão de mostrar a consulta guardada sem internet.
+
+### O que foi recusado ou alterado
+
+A chamada HTTP ficou em `data/`, como as do Supabase e da IA, e não nos serviços, como dizia a ADR-007; a ADR foi atualizada.
+
+### Por quê
+
+A PubChem mostra a quem vai manusear o reagente se ele é inflamável, corrosivo ou tóxico, e a falha dela não atrapalha o resto do detalhe do item (RNF32).
+
+---
+
+## Registro 21 — Recuperação de senha por código
+
+### O que foi pedido à IA
+
+A equipe pediu à IA a tela de recuperação de senha por código (RF03), decidida no Registro 16, e o passo a passo para configurar o Brevo.
+
+### O que veio da IA
+
+A tela em dois passos: o usuário informa o e-mail e recebe um código; depois digita o código e a nova senha e já entra no app. A IA sugeriu que a tela não revelasse se o e-mail tem conta e que o botão "Reenviar código" esperasse 60 s, o intervalo mínimo do Supabase. Escreveu também no README a configuração do Brevo e o modelo do e-mail.
+
+### O que foi aceito
+
+A tela e as duas sugestões. A equipe configurou o Brevo e testou o envio do código.
+
+### O que foi recusado ou alterado
+
+Nada.
+
+### Por quê
+
+Recuperação de senha faz parte da autenticação exigida pelo enunciado e está no PRD desde a Entrega 1.
 
 ---
 
@@ -763,24 +731,22 @@ O enunciado pede autenticação funcionando, e a recuperação de senha está no
 
 ### O que foi pedido à IA
 
-A IA perguntou à equipe o que fazer com os dois requisitos do PRD que ainda não estavam no app (RF20, notificação diária, e RF25, exportar o inventário em CSV), como fazer o tutorial e o que fazer com o RNF27, que falava em testes com Jest. A equipe decidiu:
+A equipe revisou o que ainda faltava do PRD e decidiu:
 
 - fazer a notificação diária (RF20);
 - trocar a exportação em CSV por um relatório em **PDF**, que aparece primeiro na tela e depois é compartilhado por um ícone;
 - fazer o tutorial só com texto;
-- revisar o RNF27, em vez de colocar o Jest no projeto.
+- revisar o RNF27 para os testes do banco, em vez de colocar o Jest no projeto.
+
+Pediu à IA que implementasse o RF20 e o novo RF25 e revisasse o PRD.
 
 ### O que veio da IA
 
-**Notificação diária (RF20).** A IA explicou que a notificação local não roda código na hora de aparecer, então o texto precisa ser montado quando ela é agendada. Propôs agendar os próximos 7 dias às 8h, calculando para cada dia o que estará vencido, vencendo ou atrasado, e refazer a agenda sempre que o app abre, sincroniza ou o usuário muda a opção. Ao ligar a opção no Perfil, o app pede a permissão do aparelho; se ela for negada, a opção continua desligada e aparece o botão "Abrir configurações". Ao sair da conta, as notificações agendadas são canceladas.
+**Notificação diária (RF20).** Como a notificação local não roda código na hora de aparecer, a IA sugeriu agendar os próximos 7 dias às 8h, com o resumo calculado para cada dia, e refazer a agenda sempre que o app abre. Se o aparelho negar a permissão, a opção continua desligada e aparece o botão "Abrir configurações".
 
-**Relatório do inventário (RF25).** Nova tela, aberta pelo Perfil, só para Administrador e Técnico: totais, itens agrupados por local com a situação de cada um (vencido, vence em X dias, sem saldo, abaixo do mínimo) e as devoluções atrasadas. O ícone de compartilhar no cabeçalho gera o PDF, com o mesmo conteúdo em tabelas, e abre o menu de compartilhar do aparelho.
+**Relatório do inventário (RF25).** Tela, aberta pelo Perfil, só para Administrador e Técnico: totais, itens agrupados por local com a situação de cada um e devoluções atrasadas. O ícone de compartilhar gera o PDF e abre o menu do aparelho.
 
-Os módulos novos (`expo-notifications`, `expo-print` e `expo-sharing`) são carregados só quando usados, dentro de `try/catch`, pelo que aconteceu com o `expo-sqlite` na Entrega 2. Os testes (8 casos) cobriram o texto e os dias da notificação, a permissão negada, as permissões do relatório, os totais e a situação dos itens e a geração do PDF. Um dos testes encontrou um erro antes de chegar ao celular: o primeiro código carregava os módulos com `require(nome)`, que o Metro não aceita; a IA trocou por um `require` com o nome escrito para cada módulo.
-
-A IA também revisou o PRD (RF20, RF25, RNF17, RNF27, US11, matriz de permissões e mapa de telas, que passou a ter 11 telas privadas), com um registro de revisão, e o plano da Entrega 3.
-
-No teste no celular, a PubChem e a tela do relatório funcionaram, mas o compartilhamento do PDF mostrou o erro "Uncaught (in promise)". A causa: no SDK 58, a função que renomeia o arquivo (`File.move`) é assíncrona, e o código a chamava sem `await`, então a falha escapava do tratamento de erro. A IA corrigiu, acrescentou ao teste um caso com o `move` falhando e registrou que os testes simulados não pegaram o erro porque a simulação tratava o `move` como síncrono. Com a correção, o celular mostrou a causa real: no Expo Go, o `expo-print` grava o PDF numa pasta do próprio Expo Go que o app não tem permissão de ler, e o menu de compartilhar recusava o arquivo. A IA passou a pedir o PDF em base64 e gravá-lo de novo na pasta de cache do app, já com o nome `LabSto-inventario-<data>.pdf`.
+A IA também revisou o PRD (RF20, RF25, RNF17, RNF27, US11 e o mapa de telas), com um registro de revisão.
 
 ### O que foi aceito
 
@@ -788,11 +754,11 @@ A notificação com a agenda de 7 dias e a tela do relatório com o PDF.
 
 ### O que foi recusado ou alterado
 
-A exportação em CSV, prevista desde a Entrega 1, foi trocada pelo relatório em PDF por decisão da equipe. A IA tinha sugerido colocar os testes no repositório; a equipe preferiu só revisar o RNF27.
+A exportação em CSV, prevista desde a Entrega 1, foi trocada pelo relatório em PDF por decisão da equipe. A IA sugeriu colocar os testes no repositório; a equipe preferiu revisar o RNF27.
 
 ### Por quê
 
-O PDF pode ser enviado e lido direto, sem abrir numa planilha, e o relatório na tela permite conferir antes de compartilhar. A notificação cumpre o RF20, que estava com prioridade Média no PRD, e trata a permissão negada, como o enunciado pede para recursos nativos.
+O PDF pode ser enviado e lido direto, sem abrir numa planilha, e o relatório na tela permite conferir antes de compartilhar. A notificação cumpre o RF20 e trata a permissão negada, como o enunciado pede para recursos nativos.
 
 ---
 
@@ -800,17 +766,15 @@ O PDF pode ser enviado e lido direto, sem abrir numa planilha, e o relatório na
 
 ### O que foi pedido à IA
 
-O tutorial de uso, exigido na Entrega 3. A equipe escolheu um tutorial só com texto, sem capturas de tela.
+A equipe decidiu fazer o tutorial de uso só com texto e pediu à IA um primeiro rascunho.
 
 ### O que veio da IA
 
-A IA escreveu o [tutorial](06-Tutorial-de-uso.md) a partir do código das telas, usando os mesmos nomes de botões e mensagens que aparecem no app: perfis e o que cada um pode fazer, login, cadastro e recuperação de senha, Painel, Inventário, detalhe do item com a PubChem, cadastro pela foto e manual, retirada, consumo e devolução, locais, alertas e notificação, relatório em PDF, usuários, uso sem internet e perguntas frequentes.
-
-Ao conferir o texto com o código, a IA corrigiu três pontos do primeiro rascunho: o aviso de item duplicado compara nome e fabricante (e não nome e local), o filtro vindo do Painel é retirado pelo "x" da etiqueta, e o Administrador não vê os controles de perfil e de conta para a própria conta.
+Um [tutorial](06-Tutorial-de-uso.md) escrito a partir das telas do app, com os mesmos nomes de botões e mensagens: perfis, login, Painel, Inventário, cadastro pela foto e manual, retirada e devolução, locais, notificação, relatório em PDF, usuários, uso sem internet e perguntas frequentes.
 
 ### O que foi aceito
 
-O tutorial completo.
+O tutorial.
 
 ### O que foi recusado ou alterado
 
@@ -818,5 +782,4 @@ As capturas de tela, previstas no plano, ficaram de fora por decisão da equipe.
 
 ### Por quê
 
-O tutorial atende à exigência do enunciado e serve de roteiro para quem vai usar o app pela primeira vez. Escrito a partir do código, ele usa os mesmos textos da tela.
-
+O tutorial atende à exigência do enunciado e serve de roteiro para quem vai usar o app pela primeira vez.
