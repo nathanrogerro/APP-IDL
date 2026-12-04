@@ -4,12 +4,19 @@
 // O módulo é carregado só quando usado e dentro de try/catch: se não existir na versão do
 // Expo Go, a notificação fica indisponível e o resto do app segue normal.
 
+import { Platform } from 'react-native';
+
 const CANAL = 'alertas-diarios';
 let modulo;
 let configurado = false;
 
 function notificacoes() {
   if (modulo === undefined) {
+    // No navegador não há notificação local agendada: a opção avisa que está indisponível.
+    if (Platform.OS === 'web') {
+      modulo = null;
+      return modulo;
+    }
     try {
       modulo = require('expo-notifications');
     } catch (erro) {

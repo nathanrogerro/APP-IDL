@@ -175,7 +175,8 @@ export async function compartilharPdf(relatorio) {
   const nome = `LabSto-inventario-${hojeISO()}.pdf`;
   try {
     const uri = await arquivosRepo.gerarPdf(gerarHtml(relatorio), nome);
-    await arquivosRepo.compartilhar(uri, { titulo: 'Relatório do inventário' });
+    // No navegador, gerarPdf já abriu a janela de impressão ("Salvar como PDF").
+    if (uri) await arquivosRepo.compartilhar(uri, { titulo: 'Relatório do inventário' });
   } catch (erro) {
     console.warn(erro);
     throw erroDeValidacao(erro.name === 'ErroDeArquivo' ? erro.message : 'Não foi possível gerar o PDF. Tente novamente.');

@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 // Geração e compartilhamento de arquivos no aparelho (RF25): PDF a partir de HTML
 // (expo-print) e o menu de compartilhar do sistema (expo-sharing).
 //
@@ -39,6 +41,12 @@ export class ErroDeArquivo extends Error {
 export async function gerarPdf(html, nomeDoArquivo) {
   const Print = carregarPrint();
   if (!Print) throw new ErroDeArquivo('Este aparelho não consegue gerar PDF.');
+  // No navegador não há arquivo nem menu de compartilhar: abre a janela de impressão, onde
+  // a pessoa escolhe "Salvar como PDF". Devolve null para avisar que não há arquivo.
+  if (Platform.OS === 'web') {
+    await Print.printAsync({ html });
+    return null;
+  }
   // A4 em pontos (72 por polegada): 595 x 842.
   const { uri, base64 } = await Print.printToFileAsync({ html, width: 595, height: 842, base64: true });
   if (!base64) return uri;

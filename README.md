@@ -48,6 +48,16 @@ Esse modo não exige conta. O pacote `@expo/ngrok`, necessário para o túnel, j
 
 Outra opção, sem túnel: ligue o roteador (hotspot) do celular, conecte o computador a essa rede e use o `npx expo start` normal.
 
+**Rodar no navegador do computador** (para mostrar o app sem celular):
+
+```bash
+EXPO_NO_TYPESCRIPT_SETUP=1 npx expo start --web
+```
+
+O app abre em `http://localhost:8081`. Na versão web, os dados do aparelho ficam no armazenamento do navegador; a câmera usa a webcam (o navegador pede permissão); o relatório abre a janela de impressão, onde se escolhe "Salvar como PDF"; e a notificação diária não está disponível. A plataforma principal do projeto continua sendo o Expo Go no celular.
+
+O `EXPO_NO_TYPESCRIPT_SETUP=1` evita que o Expo ofereça instalar o TypeScript: o único arquivo TypeScript do projeto é a função da IA, que roda no Supabase.
+
 ### Contas de acesso
 
 **Contas de teste**, uma de cada perfil, criadas pelo script [`supabase/06-contas-de-teste.sql`](supabase/06-contas-de-teste.sql):
