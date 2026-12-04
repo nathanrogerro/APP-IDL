@@ -37,7 +37,7 @@ Este documento organiza a Entrega 3: o que o enunciado pede, como o LabSto atend
 | Recurso nativo com permissão negada (restrição mínima) | Câmera e notificação local diária, ambas com a permissão negada tratada | `app/(app)/item/foto.js`, `app/(app)/(tabs)/perfil.js` | **Pronto** |
 | Nenhuma chave de API no repositório (restrição mínima) | Chave do Gemini só nos Secrets das Edge Functions do Supabase; `.env` no `.gitignore` | [ADR-006](03-ADRs/ADR%20006%20—%20Integração%20com%20a%20IA.md) | **Pronto** |
 | Tutorial de uso | Passo a passo em texto, com a tabela do que cada perfil pode fazer | [`docs/06-Tutorial-de-uso.md`](06-Tutorial-de-uso.md) | **Pronto** (29/11) |
-| Diário de bordo cobrindo o semestre | Registros da Entrega 3 a partir do 16 | [Diário](Diário-de-bordo-de-uso-de-IA.md) | Registros 16 a 23 escritos; continuar até a entrega |
+| Diário de bordo cobrindo o semestre | Registros da Entrega 3 a partir do 16 | [Diário](Diário-de-bordo-de-uso-de-IA.md) | Registros 16 a 21 |
 | Apresentação ao vivo | Roteiro detalhado do app e do back-end, com a demonstração e as perguntas prováveis | Roteiro em PDF (fora do repositório) | **Pronto** (29/11) |
 
 ---

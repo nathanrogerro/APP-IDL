@@ -4,7 +4,7 @@
 |---|---|
 | Entrega 1 — Tema, PRD, ADRs e protótipo | [01 a 05](#registro-01--definição-do-problema-e-público-alvo) |
 | Entrega 2 — Revisão dos documentos e implementação das telas | [06 a 15](#entrega-2) |
-| Entrega 3 — Banco relacional e aplicativo final | [16 a 23](#entrega-3) |
+| Entrega 3 — Banco relacional e aplicativo final | [16 a 21](#entrega-3) |
 
 ---
 
@@ -724,62 +724,3 @@ Nada.
 ### Por quê
 
 Recuperação de senha faz parte da autenticação exigida pelo enunciado e está no PRD desde a Entrega 1.
-
----
-
-## Registro 22 — Notificação diária, relatório em PDF e revisão dos requisitos
-
-### O que foi pedido à IA
-
-A equipe revisou o que ainda faltava do PRD e decidiu:
-
-- fazer a notificação diária (RF20);
-- trocar a exportação em CSV por um relatório em **PDF**, que aparece primeiro na tela e depois é compartilhado por um ícone;
-- fazer o tutorial só com texto;
-- revisar o RNF27 para os testes do banco, em vez de colocar o Jest no projeto.
-
-Pediu à IA que implementasse o RF20 e o novo RF25 e revisasse o PRD.
-
-### O que veio da IA
-
-**Notificação diária (RF20).** Como a notificação local não roda código na hora de aparecer, a IA sugeriu agendar os próximos 7 dias às 8h, com o resumo calculado para cada dia, e refazer a agenda sempre que o app abre. Se o aparelho negar a permissão, a opção continua desligada e aparece o botão "Abrir configurações".
-
-**Relatório do inventário (RF25).** Tela, aberta pelo Perfil, só para Administrador e Técnico: totais, itens agrupados por local com a situação de cada um e devoluções atrasadas. O ícone de compartilhar gera o PDF e abre o menu do aparelho.
-
-A IA também revisou o PRD (RF20, RF25, RNF17, RNF27, US11 e o mapa de telas), com um registro de revisão.
-
-### O que foi aceito
-
-A notificação com a agenda de 7 dias e a tela do relatório com o PDF.
-
-### O que foi recusado ou alterado
-
-A exportação em CSV, prevista desde a Entrega 1, foi trocada pelo relatório em PDF por decisão da equipe. A IA sugeriu colocar os testes no repositório; a equipe preferiu revisar o RNF27.
-
-### Por quê
-
-O PDF pode ser enviado e lido direto, sem abrir numa planilha, e o relatório na tela permite conferir antes de compartilhar. A notificação cumpre o RF20 e trata a permissão negada, como o enunciado pede para recursos nativos.
-
----
-
-## Registro 23 — Tutorial de uso
-
-### O que foi pedido à IA
-
-A equipe decidiu fazer o tutorial de uso só com texto e pediu à IA um primeiro rascunho.
-
-### O que veio da IA
-
-Um [tutorial](06-Tutorial-de-uso.md) escrito a partir das telas do app, com os mesmos nomes de botões e mensagens: perfis, login, Painel, Inventário, cadastro pela foto e manual, retirada e devolução, locais, notificação, relatório em PDF, usuários, uso sem internet e perguntas frequentes.
-
-### O que foi aceito
-
-O tutorial.
-
-### O que foi recusado ou alterado
-
-As capturas de tela, previstas no plano, ficaram de fora por decisão da equipe.
-
-### Por quê
-
-O tutorial atende à exigência do enunciado e serve de roteiro para quem vai usar o app pela primeira vez.
